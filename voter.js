@@ -35,6 +35,67 @@ function art(name) {
     hue + ',55%,55%,.06)" stroke="rgba(201,164,92,.16)"/><path d="M0 220L200 32M-12 254L204 58" stroke="rgba(239,214,153,.08)"/></svg>';
 }
 
+const sounds = {
+  selection: new Audio(new URL("./media/sounds/selection.wav", import.meta.url)),
+  button: new Audio(new URL("./media/sounds/button-click.wav", import.meta.url)),
+  success: new Audio(new URL("./media/sounds/success.wav", import.meta.url))
+};
+Object.values(sounds).forEach((sound) => { sound.preload = "auto"; sound.volume = 0.55; });
+const soundToggle = document.querySelector("#soundToggle");
+const soundToggleLabel = document.querySelector("#soundToggleLabel");
+const soundPreferenceKey = "penultimate-awards-sound";
+const backgroundSound = new Audio(new URL("./media/sounds/background.mp3", import.meta.url));
+backgroundSound.loop = true;
+backgroundSound.preload = "auto";
+backgroundSound.volume = 0.12;
+let soundEnabled = true;
+try { soundEnabled = localStorage.getItem(soundPreferenceKey) !== "off"; } catch {}
+function clearBackgroundGestureFallback() {
+  document.removeEventListener("pointerdown", resumeBackgroundOnGesture);
+  document.removeEventListener("keydown", resumeBackgroundOnGesture);
+}
+function startBackgroundSound() {
+  if (!soundEnabled || !backgroundSound.paused) return;
+  try {
+    const playback = backgroundSound.play();
+    if (playback && typeof playback.then === "function") {
+      playback.then(clearBackgroundGestureFallback).catch(() => {});
+    }
+  } catch {}
+}
+function resumeBackgroundOnGesture(event) {
+  const target = event.target instanceof Element ? event.target.closest("#soundToggle") : null;
+  if (target || !soundEnabled) return;
+  if (!backgroundSound.paused) { clearBackgroundGestureFallback(); return; }
+  startBackgroundSound();
+}
+document.addEventListener("pointerdown", resumeBackgroundOnGesture);
+document.addEventListener("keydown", resumeBackgroundOnGesture);
+function updateSoundToggle() {
+  soundToggle.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+  soundToggle.setAttribute("aria-label", soundEnabled ? "Turn sounds off" : "Turn sounds on");
+  soundToggleLabel.textContent = soundEnabled ? "Sound on" : "Sound off";
+}
+updateSoundToggle();
+soundToggle.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  try { localStorage.setItem(soundPreferenceKey, soundEnabled ? "on" : "off"); } catch {}
+  if (!soundEnabled) {
+    Object.values(sounds).forEach((sound) => { sound.pause(); sound.currentTime = 0; });
+    backgroundSound.pause();
+  } else startBackgroundSound();
+  updateSoundToggle();
+});
+startBackgroundSound();
+function playSound(name) {
+  if (!soundEnabled) return;
+  const sound = sounds[name];
+  if (!sound) return;
+  sound.currentTime = 0;
+  const playback = sound.play();
+  if (playback && typeof playback.catch === "function") playback.catch(() => {});
+}
+
 let CATEGORIES = SAMPLE_CATEGORIES.map((c) => ({
   ...c,
   nominees: c.nominees.map((name) => ({ id: slug(name), name: name, photo: "" }))
@@ -260,12 +321,18 @@ cats.forEach((element, index) => {
     if (!canChoose()) return;
     if (selection[category.id] === card.dataset.n) delete selection[category.id];
     else selection[category.id] = card.dataset.n;
+    playSound("selection");
     paint();
   }));
   if (index < N - 1) element.querySelector("[data-go]").addEventListener("click", () => goto(index + 1));
 });
 document.querySelector("#openReview").addEventListener("click", openReview);
 document.querySelector("#closeReview").addEventListener("click", () => closeReview());
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target.closest("button") : null;
+  if (!target || target.disabled || target.matches(".card, .sound-toggle")) return;
+  playSound("button");
+}, true);
 reviewDrawer.addEventListener("close", () => document.querySelector("#openReview").setAttribute("aria-expanded", "false"));
 reviewDrawer.addEventListener("cancel", (event) => { event.preventDefault(); closeReview(); });
 reviewDrawer.addEventListener("click", (event) => { if (event.target === reviewDrawer) closeReview(); });
@@ -435,6 +502,7 @@ form.addEventListener("submit", async (event) => {
   codeInput.value = "";
   voterId.value = "";
   closeVerification("submitted");
+  playSound("success");
   toast("Your ballot was submitted.");
   paint();
 });

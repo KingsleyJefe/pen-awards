@@ -27,10 +27,18 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webki
 @keyframes gr{0%{background-position:0 0}20%{background-position:-37px 21px}40%{background-position:19px -44px}60%{background-position:-58px -12px}80%{background-position:31px 40px}}
 .top{position:fixed;inset:0 0 auto 0;z-index:40;height:1px;pointer-events:none}
 .top .bar{position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--gold);transform-origin:0 50%;transform:scaleX(0)}
+.sound-toggle{position:fixed;top:calc(12px + env(safe-area-inset-top));right:16px;z-index:70;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:rgba(10,9,7,.78);color:var(--ivory);backdrop-filter:blur(12px);font-size:10px;letter-spacing:.14em;text-transform:uppercase;pointer-events:auto;transition:background .2s,border-color .2s,transform .15s}
+.sound-toggle svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sound-toggle[aria-pressed="true"]{border-color:rgba(201,164,92,.54);color:var(--gold-hi)}
+.sound-toggle:active{transform:scale(.96)}
 </style>
 <header class="top">
   <span class="bar" id="bar"></span>
 </header>
+<button class="sound-toggle" id="soundToggle" type="button" aria-pressed="true" aria-label="Turn sounds off">
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3V5L6 8H3Z"/><path d="M13 7a4 4 0 0 1 0 6M15 4a8 8 0 0 1 0 12"/></svg>
+  <span id="soundToggleLabel">Sound on</span>
+</button>
 
 <style>
 .vote-tray{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 16px;border:1px solid rgba(201,164,92,.38);border-radius:999px;background:rgba(18,15,10,.94);box-shadow:0 12px 44px rgba(0,0,0,.48);backdrop-filter:blur(16px);transform:translateX(-50%)}
