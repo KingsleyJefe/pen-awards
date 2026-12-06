@@ -130,6 +130,14 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 .spark{position:fixed;z-index:80;width:6px;height:6px;margin:-3px;background:var(--gold-hi);transform:rotate(45deg);pointer-events:none;animation:spark .9s cubic-bezier(.2,.8,.3,1) forwards}
 @keyframes spark{from{opacity:1}to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(260deg) scale(.4)}}
 @media (min-width:800px){.rail{justify-content:safe center}.card{flex-basis:200px}}
+@media(max-width:600px){
+  .stage{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .vote-title{padding-bottom:8px;font-size:22px}
+  .cat{flex:0 0 44px;min-height:44px}
+  .cat-h{height:44px}
+  .cat.on .cat-h{height:76px}
+  .cat.on:not(:last-child){margin-bottom:18px}
+}
 </style>
 <section class="track" id="vote" style="--n:6" aria-labelledby="voteTitle">
   <div class="stage" id="stage">
