@@ -71,13 +71,13 @@ Then use /admin.html to access the organizer dashboard. The pages load Supabase 
 
 ## 6. Import the awards and roster
 
-For nominations, upload a CSV or Excel workbook whose first sheet has one row per nominee. Use the supplied template columns:
+For nominations, upload a CSV or Excel workbook whose first sheet has one row per nominee, or a Word (.docx) document containing a table with the same columns in its first row. Use the supplied template columns:
 
     category, category_description, nominee, nominee_description, photo_url
 
 The admin page groups rows into categories and lets you edit the imported data before saving a draft. Each category needs at least two nominees. You can paste an HTTPS photo URL or upload an image in the draft table. Publish only after reviewing the names and ordering.
 
-For voter eligibility, upload a CSV or Excel workbook with a name column. Add an optional label for classmates with duplicate names; that label appears in search results. Generating codes downloads a private CSV once. The database stores only code hashes. Keep the downloaded file private and distribute each code directly to its matching person.
+For voter eligibility, upload a CSV or Excel workbook with a name column, or a Word (.docx) document containing a table whose first row has column headers. Add an optional label for classmates with duplicate names; that label appears in search results. Generating codes downloads a private CSV once. The database stores only code hashes. Keep the downloaded file private and distribute each code directly to its matching person.
 
 Before voting opens, while no code has been used and no ballot has been submitted, you may replace the code list; doing so invalidates every earlier code. Once voting opens or a ballot is submitted, the roster is locked.
 

@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const cfg=window.AWARDS_SUPABASE||{},db=cfg.url&&cfg.anonKey?createClient(cfg.url,cfg.anonKey):null;
 const $=(s,r=document)=>r.querySelector(s), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let session=null,election=null,stats=null,setId=null,xlsx=null,draftDirty=false;
+let session=null,election=null,stats=null,setId=null,xlsx=null,mammothLoad=null,draftDirty=false;
 const titles={overview:"Overview",awards:"Awards & nominees",voters:"Voter codes",voting:"Voting controls",results:"Results & activity"};
 function msg(s,t,cl=""){const e=$(s);e.textContent=t||"";e.className="message "+cl;}
 if(!db){$("#configNotice").hidden=false;$("#loginButton").disabled=true;}
@@ -40,7 +40,17 @@ async function saveWindow(status,now=false){try{const {error}=await db.from("ele
 $("#saveWindow").addEventListener("click",()=>saveWindow());$("#scheduleVoting").addEventListener("click",()=>saveWindow("scheduled"));$("#openVoting").addEventListener("click",()=>{if(confirm("Open voting now? Ballots are final."))saveWindow("open",true);});
 $("#closeVoting").addEventListener("click",async()=>{if(!confirm("Close voting now?"))return;const {error}=await db.from("election_settings").update({status:"closed"}).eq("singleton",true);if(error)msg("#votingMessage","Could not close voting.");else{msg("#votingMessage","Voting is closed.","success");await refresh();}});
 $("#refreshStats").addEventListener("click",refresh);
-async function sheet(file){xlsx=xlsx||await import("https://esm.sh/xlsx@0.18.5");const w=xlsx.read(await file.arrayBuffer(),{type:"array"}),s=w.Sheets[w.SheetNames[0]];if(!s)throw Error("No worksheet found.");return xlsx.utils.sheet_to_json(s,{defval:"",raw:false});}
+async function wordTable(file){
+ if(!mammothLoad)mammothLoad=new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js";script.onload=()=>resolve(window.mammoth);script.onerror=()=>{mammothLoad=null;reject(Error("Could not load the Word document reader. Check your internet connection and try again."));};document.head.append(script);});
+ const mammoth=await mammothLoad;if(!mammoth?.convertToHtml)throw Error("The Word document reader could not start.");
+ const result=await mammoth.convertToHtml({arrayBuffer:await file.arrayBuffer()}),doc=new DOMParser().parseFromString(result.value,"text/html");
+ const table=[...doc.querySelectorAll("table")].find(t=>t.rows.length>1&&t.rows[0].cells.length);
+ if(!table)throw Error("No Word table found. Add a table with column headers in its first row.");
+ const headers=[...table.rows[0].cells].map(cell=>(cell.innerText||cell.textContent||"").replace(/\s+/g," ").trim());
+ if(!headers.some(Boolean))throw Error("The first row of the Word table must contain column headers.");
+ return [...table.rows].slice(1).map(row=>{const cells=[...row.cells],item={};headers.forEach((header,i)=>{if(header)item[header]=(cells[i]?.innerText||cells[i]?.textContent||"").replace(/\s+/g," ").trim();});return item;}).filter(item=>Object.values(item).some(Boolean));
+}
+async function sheet(file){if(/\.docx$/i.test(file.name))return wordTable(file);xlsx=xlsx||await import("https://esm.sh/xlsx@0.18.5");const w=xlsx.read(await file.arrayBuffer(),{type:"array"}),s=w.Sheets[w.SheetNames[0]];if(!s)throw Error("No worksheet found.");return xlsx.utils.sheet_to_json(s,{defval:"",raw:false});}
 const key=v=>String(v).trim().toLowerCase().replace(/[\s-]+/g,"_");function norm(r){const o={};Object.entries(r||{}).forEach(([k,v])=>o[key(k)]=String(v??"").trim());return o;}function first(r,ks){for(const k of ks)if(r[k])return r[k];return "";}
 function draw(rows){$("#awardTableWrap").hidden=!rows.length;$("#rowTools").hidden=!rows.length;$("#publishDraft").disabled=!setId||draftDirty;$("#awardRows").innerHTML=rows.map(r=>'<tr><td><input data-f="category" value="'+esc(r.category)+'"></td><td><input data-f="category_description" value="'+esc(r.category_description)+'"></td><td><input data-f="nominee" value="'+esc(r.nominee)+'"></td><td><input data-f="nominee_description" value="'+esc(r.nominee_description)+'"></td><td><input class="photo" data-f="photo_url" value="'+esc(r.photo_url)+'"><input type="file" data-up accept="image/*" aria-label="Upload nominee photo"></td><td><button class="btn danger" type="button" data-remove>Remove</button></td></tr>').join("");}
 function markDraftDirty(){draftDirty=true;$("#publishDraft").disabled=true;}

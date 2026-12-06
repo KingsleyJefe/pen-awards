@@ -105,13 +105,13 @@
         </section>
 
         <section class="view" id="view-awards" hidden>
-          <div class="page-intro"><div><div class="eyebrow">Ballot content</div><h2>Awards & nominees</h2><p>Import a CSV or Excel sheet, review and edit every row, then save a draft. Publishing updates the public ballot.</p></div></div>
+          <div class="page-intro"><div><div class="eyebrow">Ballot content</div><h2>Awards & nominees</h2><p>Import a CSV or Excel sheet, or a Word document with a header table. Review and edit every row, then save a draft. Publishing updates the public ballot.</p></div></div>
           <div class="surface">
             <div class="surface-head"><h3>Import and review</h3><a class="hint" href="nominations-template.csv" download>Download template</a></div>
-            <p class="hint">Use one row per nominee with columns: category, category_description, nominee, nominee_description, photo_url. All categories need at least two nominees.</p>
+            <p class="hint">Use one row per nominee with columns: category, category_description, nominee, nominee_description, photo_url. Word documents need a table with these headers in the first row. All categories need at least two nominees.</p>
             <div class="form-grid">
               <div><label for="setName">Draft name</label><input id="setName" value="Class of 2026 ballot"></div>
-              <div><label for="awardFile">CSV or Excel file</label><input id="awardFile" type="file" accept=".csv,.xlsx,.xls"></div>
+              <div><label for="awardFile">CSV, Excel, or Word file</label><input id="awardFile" type="file" accept=".csv,.xlsx,.xls,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
             </div>
             <div class="toolbar" style="margin:16px 0">
               <select id="draftSelect" aria-label="Saved drafts"><option value="">New draft</option></select>
@@ -140,8 +140,8 @@
             <div class="surface">
               <h3>Generate codes</h3>
               <div class="note">Codes are random, single-use, and stored only as hashes. The downloaded file contains the plaintext codes and is not available for download again.</div>
-              <label for="rosterFile">Class list (CSV or Excel)</label><input id="rosterFile" type="file" accept=".csv,.xlsx,.xls">
-              <p class="hint">Required column: name. Optional: label (for example, class group when two people share a name).</p>
+              <label for="rosterFile">Class list (CSV, Excel, or Word)</label><input id="rosterFile" type="file" accept=".csv,.xlsx,.xls,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            <p class="hint">Required column: name. Optional: label (for example, class group when two people share a name). Word files must contain a table with headers in the first row.</p>
               <div class="toolbar"><button class="btn gold" id="makeCodes">Generate and download codes</button><a class="hint" href="roster-template.csv" download>Download template</a></div>
               <div id="voterMessage" class="message" role="status"></div>
             </div>
