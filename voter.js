@@ -88,19 +88,22 @@ const stage = document.querySelector("#stage");
 const acc = document.querySelector("#acc");
 const cats = [];
 track.style.setProperty("--n", N);
-function statusLabel() {
-  if (preview) return "Awards preview";
-  if (votingStatus === "open") return "Voting is open";
-  if (votingStatus === "scheduled") return "Voting is scheduled";
-  if (votingStatus === "closed") return "Voting is closed";
-  if (votingStatus === "draft") return "Ballot in preparation";
-  return "Ballot temporarily unavailable";
-}
 function updateIdentityCopy() {
   document.querySelector("#identityPrivacy").textContent =
-    settingsSnapshot && settingsSnapshot.anonymous_voting === false
+    preview
+      ? "This ballot is a preview. Your choices are not saved, and name search and code verification are available when live voting opens."
+      : settingsSnapshot && settingsSnapshot.anonymous_voting === false
       ? "This ballot is configured to store your name with your choices. Your submission is final and only admins can view identified ballots."
       : "Your ballot is final after submission. Your name and one-time code are checked separately from the anonymous ballot.";
+  const availability = document.querySelector("#identityAvailability");
+  let message = "";
+  if (preview) message = "Preview only: identity verification and ballot submission are unavailable until live voting is enabled.";
+  else if (votingStatus === "scheduled") message = "Voting has not opened yet.";
+  else if (votingStatus === "closed") message = "Voting has closed. New submissions are disabled.";
+  else if (votingStatus === "draft") message = "The organizer is preparing the ballot.";
+  else if (votingStatus !== "open") message = "The ballot could not be reached. Try again later.";
+  availability.textContent = message;
+  availability.hidden = !message;
 }
 updateIdentityCopy();
 
@@ -134,10 +137,7 @@ function measure() {
 }
 function goto(index) {
   const behavior = reduce ? "auto" : "smooth";
-  if (index >= N) {
-    document.querySelector("#done").scrollIntoView({ behavior: behavior, block: "start" });
-    return;
-  }
+  if (index >= N) return;
   scrollTo({ top: trackTop + index * step + step * 0.6, behavior: behavior });
 }
 function canChoose() {
@@ -145,6 +145,58 @@ function canChoose() {
 }
 function canSubmit() {
   return Boolean(db && !preview && votingStatus === "open" && !submitted && !ballotChanged);
+}
+const reviewDrawer = document.querySelector("#reviewDrawer");
+const continueToAuth = document.querySelector("#continueToAuth");
+let reviewClosing = false;
+let reviewCloseTimer = 0;
+let reviewCloseCallback = null;
+
+function finishReviewClose() {
+  if (!reviewDrawer.open || !reviewClosing) return;
+  reviewDrawer.close();
+  reviewClosing = false;
+  clearTimeout(reviewCloseTimer);
+  const callback = reviewCloseCallback;
+  reviewCloseCallback = null;
+  if (callback) callback();
+}
+function closeReview(callback) {
+  if (!reviewDrawer.open) { if (callback) callback(); return; }
+  reviewClosing = true;
+  reviewCloseCallback = callback || null;
+  reviewDrawer.classList.remove("is-visible");
+  if (reduce) { finishReviewClose(); return; }
+  reviewDrawer.addEventListener("transitionend", function onEnd(event) {
+    if (event.target !== reviewDrawer || event.propertyName !== "transform") return;
+    reviewDrawer.removeEventListener("transitionend", onEnd);
+    finishReviewClose();
+  });
+  clearTimeout(reviewCloseTimer);
+  reviewCloseTimer = setTimeout(finishReviewClose, 420);
+}
+function openReview() {
+  if (reviewDrawer.open) {
+    if (reviewClosing) {
+      reviewClosing = false;
+      reviewCloseCallback = null;
+      clearTimeout(reviewCloseTimer);
+      reviewDrawer.classList.add("is-visible");
+    }
+    paint();
+    return;
+  }
+  paint();
+  reviewDrawer.showModal();
+  document.querySelector("#openReview").setAttribute("aria-expanded", "true");
+  requestAnimationFrame(() => reviewDrawer.classList.add("is-visible"));
+}
+function selectedBallotMarkup() {
+  return CATEGORIES.map((category) => {
+    const nominee = category.nominees.find((item) => item.id === selection[category.id]);
+    if (!nominee) return "";
+    return '<li><span class="award">' + esc(category.title) + '</span><span class="nominee">' + esc(nominee.name) + '</span></li>';
+  }).join("");
 }
 function paint() {
   let chosen = 0;
@@ -164,36 +216,28 @@ function paint() {
       ? "Selected · " + ((category.nominees.find((n) => n.id === pick) || {}).name || "")
       : "Choose one nominee or skip";
     const button = element.querySelector("[data-go]");
-    button.textContent = index === N - 1 ? "Review ballot" : (pick ? "Next category" : "Skip category");
+    button.hidden = index === N - 1;
+    button.textContent = pick ? "Next category" : "Skip category";
   });
 
-  document.querySelector("#tally").textContent = chosen + " / " + N + " selected";
-  document.querySelector("#finmsg").textContent = submitted
-    ? "Your ballot was received. It is final and cannot be changed."
-    : (chosen ? chosen + " of " + N + " categories selected. You may skip the rest." : "No nominees selected yet. Choose at least one; any other category can be skipped.");
-  document.querySelector("#rows").innerHTML = CATEGORIES.map((category, index) => {
-    const nominee = category.nominees.find((item) => item.id === selection[category.id]);
-    return '<li><span class="k">' + pad(index + 1) + '</span><span class="c">' + esc(category.title) +
-      '</span><span class="v' + (nominee ? "" : " no") + '">' + (nominee ? esc(nominee.name) : "Skipped") +
-      ' <button type="button" data-g="' + index + '">' + (submitted ? "View" : "Edit") + '</button></span></li>';
-  }).join("");
-
-  const finalButton = document.querySelector("#finalSubmit");
-  finalButton.disabled = !canSubmit() || chosen === 0 || submitting;
-  finalButton.textContent = submitted ? "Ballot submitted" : (preview ? "Preview only" : "Submit final ballot");
-  let hint;
-  if (submitted) hint = "Your final ballot has been received.";
-  else if (ballotChanged) hint = "The ballot has changed. Reload this page to continue.";
-  else if (preview) hint = "Preview only: no vote is saved. Live voting will be available after the organizer configures Supabase.";
-  else if (votingStatus === "scheduled") hint = "Voting has not opened yet.";
-  else if (votingStatus === "closed") hint = "Voting has closed. New submissions are disabled.";
-  else if (votingStatus === "draft") hint = "The organizer is preparing the ballot.";
-  else if (votingStatus !== "open") hint = "The ballot could not be reached. Try again later.";
-  else hint = chosen ? "Review every category before submitting. You cannot change this ballot afterward." : "Select at least one nominee. You can skip any category.";
-  document.querySelector("#finalHint").textContent = hint;
-  document.querySelector("#mode").textContent = preview
-    ? "Sample nominees are shown for preview. Nothing is stored in this browser."
-    : statusLabel() + (settingsSnapshot && settingsSnapshot.ends_at ? " · Closes " + new Date(settingsSnapshot.ends_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "");
+  document.querySelector("#trayCount").textContent = chosen + "/" + N + " selected";
+  document.querySelector("#selectedRows").innerHTML = selectedBallotMarkup();
+  document.querySelector("#reviewEmpty").hidden = chosen > 0;
+  const continueButton = document.querySelector("#continueToAuth");
+  continueButton.disabled = chosen === 0 || submitted || ballotChanged || (!preview && !canSubmit());
+  continueButton.textContent = submitted ? "Ballot submitted" : "Continue";
+  let reviewMessage;
+  if (submitted) reviewMessage = "Your ballot has been received and is final.";
+  else if (ballotChanged) reviewMessage = "The ballot has changed. Reload this page to continue.";
+  else if (!chosen) reviewMessage = "Select at least one nominee. You may skip any other category.";
+  else if (preview) reviewMessage = "Preview only: your choices will not be submitted.";
+  else reviewMessage = "You may skip any other category. Your ballot is final after submission.";
+  document.querySelector("#reviewHint").textContent = reviewMessage;
+  const identityEnabled = canSubmit();
+  search.disabled = !identityEnabled;
+  codeInput.disabled = !identityEnabled;
+  document.querySelector("#finalAck").disabled = !identityEnabled;
+  document.querySelector("#verifySubmit").disabled = !canSubmit() || submitting;
 }
 
 function setActive(index) {
@@ -214,23 +258,23 @@ cats.forEach((element, index) => {
   });
   element.querySelectorAll(".card").forEach((card) => card.addEventListener("click", () => {
     if (!canChoose()) return;
-    selection[category.id] = card.dataset.n;
+    if (selection[category.id] === card.dataset.n) delete selection[category.id];
+    else selection[category.id] = card.dataset.n;
     paint();
   }));
-  element.querySelector("[data-go]").addEventListener("click", () => goto(index + 1));
+  if (index < N - 1) element.querySelector("[data-go]").addEventListener("click", () => goto(index + 1));
 });
-document.querySelector("#rows").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-g]");
-  if (button) goto(Number(button.dataset.g));
-});
-document.querySelector("#finalSubmit").addEventListener("click", () => {
-  if (canSubmit() && Object.keys(selection).length) {
-    document.querySelector("#verifySummary").innerHTML = CATEGORIES.map((category) => {
-      const nominee = category.nominees.find((item) => item.id === selection[category.id]);
-      return "<p><b>" + esc(category.title) + "</b> · " + esc(nominee ? nominee.name : "Skipped") + "</p>";
-    }).join("");
-    document.querySelector("#verifyDialog").showModal();
-  }
+document.querySelector("#openReview").addEventListener("click", openReview);
+document.querySelector("#closeReview").addEventListener("click", () => closeReview());
+reviewDrawer.addEventListener("close", () => document.querySelector("#openReview").setAttribute("aria-expanded", "false"));
+reviewDrawer.addEventListener("cancel", (event) => { event.preventDefault(); closeReview(); });
+reviewDrawer.addEventListener("click", (event) => { if (event.target === reviewDrawer) closeReview(); });
+continueToAuth.addEventListener("click", () => {
+  if (!Object.keys(selection).length || submitted || ballotChanged || (!preview && !canSubmit())) return;
+  closeReview(() => {
+    errorBox.textContent = "";
+    openVerification();
+  });
 });
 
 const dialog = document.querySelector("#verifyDialog");
@@ -242,6 +286,34 @@ const chosenName = document.querySelector("#chosenName");
 const codeInput = document.querySelector("#accessCode");
 const errorBox = document.querySelector("#verifyError");
 const submitButton = document.querySelector("#verifySubmit");
+let verificationClosing = false;
+let verificationCloseTimer = 0;
+
+function openVerification() {
+  dialog.classList.remove("is-visible");
+  dialog.showModal();
+  requestAnimationFrame(() => dialog.classList.add("is-visible"));
+}
+function finishVerificationClose() {
+  if (!dialog.open || !verificationClosing) return;
+  dialog.close(dialog.returnValue);
+  verificationClosing = false;
+  clearTimeout(verificationCloseTimer);
+}
+function closeVerification(returnValue) {
+  if (!dialog.open || submitting) return;
+  dialog.returnValue = returnValue || "back";
+  verificationClosing = true;
+  dialog.classList.remove("is-visible");
+  if (reduce) { finishVerificationClose(); return; }
+  dialog.addEventListener("transitionend", function onEnd(event) {
+    if (event.target !== dialog || event.propertyName !== "transform") return;
+    dialog.removeEventListener("transitionend", onEnd);
+    finishVerificationClose();
+  });
+  clearTimeout(verificationCloseTimer);
+  verificationCloseTimer = setTimeout(finishVerificationClose, 420);
+}
 
 search.addEventListener("input", () => {
   clearTimeout(searchTimer);
@@ -250,7 +322,11 @@ search.addEventListener("input", () => {
   chosenName.textContent = "No name selected";
   results.replaceChildren();
   const sequence = ++searchSequence;
-  if (q.length < 2 || !db) return;
+  if (q.length < 2) return;
+  if (!db || preview || votingStatus !== "open") {
+    errorBox.textContent = "Name search is available when live voting opens.";
+    return;
+  }
   searchTimer = setTimeout(async () => {
     let data;
     try {
@@ -286,13 +362,25 @@ search.addEventListener("input", () => {
     }
   }, 220);
 });
-document.querySelector("#cancelVerify").addEventListener("click", () => dialog.close());
+document.querySelector("#cancelVerify").addEventListener("click", () => closeVerification("back"));
+dialog.addEventListener("cancel", (event) => { event.preventDefault(); closeVerification("back"); });
+dialog.addEventListener("click", (event) => { if (event.target === dialog) closeVerification("back"); });
 dialog.addEventListener("close", () => {
+  dialog.classList.remove("is-visible");
+  verificationClosing = false;
+  clearTimeout(verificationCloseTimer);
   if (!submitted) errorBox.textContent = "";
+  if (dialog.returnValue === "back" && !submitted) requestAnimationFrame(openReview);
+  dialog.returnValue = "";
 });
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!canSubmit()) return;
+  if (!canSubmit()) {
+    errorBox.textContent = preview
+      ? "Preview only: identity verification and ballot submission are unavailable until live voting is enabled."
+      : "Voting is not currently open. Please try again when the ballot is available.";
+    return;
+  }
   if (!voterId.value) { errorBox.textContent = "Search for your name and select it from the list."; return; }
   if (!codeInput.value.trim()) { errorBox.textContent = "Enter the one-time code you received."; return; }
   if (!document.querySelector("#finalAck").checked) { errorBox.textContent = "Confirm that this ballot is final."; return; }
@@ -301,6 +389,7 @@ form.addEventListener("submit", async (event) => {
     category_id: category.id,
     nominee_id: selection[category.id]
   }));
+  if (!picks.length) { errorBox.textContent = "Choose at least one award before submitting."; return; }
   const fingerprint = voterId.value + "|" + codeInput.value.trim().toUpperCase() + "|" + JSON.stringify(picks);
   if (!requestId || requestFingerprint !== fingerprint) {
     requestId = crypto.randomUUID();
@@ -345,7 +434,7 @@ form.addEventListener("submit", async (event) => {
   requestFingerprint = null;
   codeInput.value = "";
   voterId.value = "";
-  dialog.close();
+  closeVerification("submitted");
   toast("Your ballot was submitted.");
   paint();
 });

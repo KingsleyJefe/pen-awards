@@ -25,17 +25,24 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webki
 <style>
 .grain{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.1;background-size:160px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .7 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");animation:gr .9s steps(1) infinite}
 @keyframes gr{0%{background-position:0 0}20%{background-position:-37px 21px}40%{background-position:19px -44px}60%{background-position:-58px -12px}80%{background-position:31px 40px}}
-.top{position:fixed;inset:0 0 auto 0;z-index:40;display:flex;justify-content:space-between;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 20px 14px;background:linear-gradient(rgba(10,9,7,.8),rgba(10,9,7,0));font-size:11px;letter-spacing:.22em;text-transform:uppercase;pointer-events:none}
-.top .brand{display:flex;align-items:center;gap:10px}
-.top .brand i{width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
-.top b{font-weight:500;color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.top{position:fixed;inset:0 0 auto 0;z-index:40;height:1px;pointer-events:none}
 .top .bar{position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--gold);transform-origin:0 50%;transform:scaleX(0)}
 </style>
 <header class="top">
-  <span class="brand"><i></i>The Penultimate Awards</span>
-  <b id="tally">0 / 6 selected</b>
   <span class="bar" id="bar"></span>
 </header>
+
+<style>
+.vote-tray{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 16px;border:1px solid rgba(201,164,92,.38);border-radius:999px;background:rgba(18,15,10,.94);box-shadow:0 12px 44px rgba(0,0,0,.48);backdrop-filter:blur(16px);transform:translateX(-50%)}
+.vote-count{color:var(--gold-hi);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tray-btn{height:44px;padding:0 18px;font-size:11px;letter-spacing:.06em;text-transform:none;white-space:nowrap}
+.vote-tray .btn:disabled{opacity:.72}
+@media(max-width:360px){.vote-tray{gap:7px;padding-left:12px}.tray-btn{padding:0 13px;font-size:10px}.vote-count{font-size:11px}}
+</style>
+<div class="vote-tray" role="group" aria-label="Ballot actions">
+  <p class="vote-count" id="trayCount" aria-live="polite">0/6 selected</p>
+  <button class="btn tray-btn" id="openReview" type="button" aria-haspopup="dialog" aria-controls="reviewDrawer" aria-expanded="false">Cast Your Votes</button>
+</div>
 
 <style>
 .hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;isolation:isolate;--p:0}
@@ -76,7 +83,7 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 
 <style>
 .track{position:relative;--step:78svh;height:calc(100svh + var(--n)*var(--step));background:radial-gradient(130% 55% at 50% 0,#1a150b 0,var(--ink) 72%)}
-.stage{position:sticky;top:0;height:100svh;padding:calc(56px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+.stage{position:sticky;top:0;height:100svh;padding:calc(56px + env(safe-area-inset-top)) 0 calc(112px + env(safe-area-inset-bottom));display:flex;justify-content:center}
 .vote-stage{width:100%;max-width:640px;min-height:0;display:flex;flex-direction:column}
 .vote-title{flex:none;padding:8px 20px 14px;font:italic clamp(24px,4vw,36px)/1.05 var(--display);color:var(--ivory)}
 .acc{width:100%;max-width:640px;flex:1 1 auto;display:flex;flex-direction:column;min-height:0;border-bottom:1px solid var(--line)}
@@ -134,18 +141,6 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 </section>
 
 <style>
-.fin{max-width:640px;margin:0 auto;padding:96px 20px 40px}
-.fin .eye{animation:none}
-.fin h2{font-family:var(--display);font-style:italic;font-weight:400;font-size:clamp(48px,14vw,90px);line-height:.98;letter-spacing:-.02em}
-.fin h2 span{display:block}
-.fin>p{margin-top:20px;color:#d9cfb8;max-width:40ch}
-.rows{list-style:none;padding:0;margin-top:36px;border-top:1px solid var(--line)}
-.rows li{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
-.rows .k{font-size:11px;color:var(--gold);letter-spacing:.1em;font-variant-numeric:tabular-nums}
-.rows .c{font-family:var(--display);font-style:italic;font-size:19px}
-.rows .v{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-hi);text-align:right}
-.rows .v.no{color:var(--mute)}
-.rows .v button{text-transform:uppercase;letter-spacing:.14em;text-decoration:underline;text-underline-offset:4px;color:var(--gold)}
 .modeline{margin-top:22px;font-size:12.5px;color:var(--mute)}
 .own{margin-top:64px;padding-top:28px;border-top:1px solid var(--line)}
 .own h3{font-family:var(--display);font-style:italic;font-weight:400;font-size:30px}
@@ -157,16 +152,36 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 .rr i b{display:block;height:100%;background:linear-gradient(90deg,#8a6a2c,var(--gold-hi));transform-origin:0;transition:width .8s var(--ease)}
 .rr em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--gold-hi)}
 footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:center;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,24px);opacity:0;max-width:calc(100% - 40px);padding:12px 20px;border:1px solid var(--line);border-radius:999px;background:#17130c;color:var(--ivory);font-size:13px;text-align:center;pointer-events:none;transition:opacity .4s,transform .6s var(--ease)}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,24px);opacity:0;max-width:calc(100% - 40px);padding:12px 20px;border:1px solid var(--line);border-radius:999px;background:#17130c;color:var(--ivory);font-size:13px;text-align:center;pointer-events:none;transition:opacity .4s,transform .6s var(--ease)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.fin #finalSubmit{margin-top:26px}
-.verify{width:min(520px,calc(100% - 32px));max-height:90svh;overflow:auto;padding:30px;border:1px solid var(--line);border-radius:18px;background:#100e09;color:var(--ivory);box-shadow:0 28px 100px rgba(0,0,0,.6)}
-.verify::backdrop{background:rgba(0,0,0,.76);backdrop-filter:blur(5px)}
+.review-drawer{position:fixed;inset:auto auto 0 50%;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(84svh,780px);margin:0;padding:20px 22px calc(18px + env(safe-area-inset-bottom));overflow:hidden;border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;background:#100e09;color:var(--ivory);box-shadow:0 -20px 90px rgba(0,0,0,.58);opacity:0;transform:translate(-50%,100%);transition:transform .34s cubic-bezier(.32,.72,0,1),opacity .24s ease}
+.review-drawer:not([open]){display:none}
+.review-drawer.is-visible{opacity:1;transform:translate(-50%,0)}
+.review-drawer::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(5px)}
+.drawer-handle{width:38px;height:4px;flex:none;margin:0 auto 18px;border-radius:999px;background:rgba(239,214,153,.4)}
+.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex:none;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.drawer-head .eye{margin:0 0 5px;animation:none}
+.drawer-head h2{font-family:var(--display);font-style:italic;font-weight:400;font-size:clamp(32px,8vw,44px);line-height:1}
+.drawer-close{flex:none;display:grid;place-items:center;width:40px;height:40px;margin-top:2px;border:1px solid var(--line);border-radius:50%;color:var(--ivory);font-size:21px;line-height:1;text-align:center}
+.drawer-body{flex:1;min-height:72px;overflow:auto;overscroll-behavior:contain;padding:8px 0}
+.selected-list{list-style:none;margin:0;padding:0}
+.selected-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:baseline;padding:14px 2px;border-bottom:1px solid var(--line)}
+.selected-list .award{font-family:var(--display);font-style:italic;font-size:20px}
+.selected-list .nominee{color:var(--gold-hi);font-size:12px;letter-spacing:.12em;text-align:right;text-transform:uppercase}
+.review-empty{padding:20px 2px;color:var(--mute);font-size:14px}
+.drawer-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none;padding-top:14px;border-top:1px solid var(--line)}
+.drawer-hint{max-width:35ch;color:var(--mute);font-size:12px}
+.drawer-actions .btn{height:48px;min-width:150px;padding:0 18px}
+.drawer-actions .btn:disabled{background:none;border:1px solid var(--line);color:var(--mute);cursor:default}
+@media(min-width:760px){.review-drawer{bottom:18px;width:min(720px,calc(100% - 32px));padding-bottom:22px;border-bottom:1px solid var(--line);border-radius:22px}}
+@media(max-width:480px){.review-drawer{padding-left:18px;padding-right:18px}.drawer-actions{align-items:stretch;flex-direction:column}.drawer-hint{max-width:none}.drawer-actions .btn{width:100%}}
+.verify{position:fixed;inset:auto auto 0 50%;width:min(720px,100%);max-height:min(90svh,860px);margin:0;padding:20px 22px calc(20px + env(safe-area-inset-bottom));overflow:auto;border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;background:#100e09;color:var(--ivory);box-shadow:0 -20px 90px rgba(0,0,0,.58);opacity:0;transform:translate(-50%,100%);transition:transform .34s cubic-bezier(.32,.72,0,1),opacity .24s ease}
+.verify.is-visible{opacity:1;transform:translate(-50%,0)}
+.verify::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(5px)}
+.verify .drawer-handle{margin-bottom:18px}
 .verify .eye{animation:none;margin:0 0 12px}
 .verify h2{font-family:var(--display);font-style:italic;font-weight:400;font-size:42px;line-height:1.05}
 .verify-copy{margin:12px 0 24px;color:#d9cfb8;font-size:14px}
-.verify-summary{max-height:180px;overflow:auto;margin:16px 0;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#17130c;font-size:12px}
-.verify-summary p{padding:4px 0;color:#d9cfb8}.verify-summary b{color:var(--gold-hi);font-weight:500}
 .verify label{display:block;margin:16px 0 7px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-hi)}
 .verify input[type=search],.verify input[type=text]{width:100%;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#19150e;color:var(--ivory);font:inherit}
 .verify input:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
@@ -180,25 +195,33 @@ footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:cen
 .verify-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
 .verify .btn{height:46px;padding:0 16px;font-size:10px}
 .verify .btn.secondary{border:1px solid var(--line);background:transparent;color:var(--ivory)}
-@media(max-width:480px){.verify{padding:22px}.verify-actions{flex-direction:column-reverse}.verify-actions .btn{width:100%}}
+@media(min-width:760px){.verify{bottom:18px;width:min(640px,calc(100% - 32px));padding-bottom:24px;border-bottom:1px solid var(--line);border-radius:22px}}
+@media(max-width:480px){.verify{padding-left:18px;padding-right:18px}.verify-actions{flex-direction:column-reverse}.verify-actions .btn{width:100%}}
 </style>
-<section class="fin" id="done">
-  <p class="eye">Review your ballot</p>
-  <h2><span>One ballot.</span><span>One final</span><span>submission.</span></h2>
-  <p id="finmsg"></p>
-  <ol class="rows" id="rows"></ol>
-  <p class="modeline" id="mode"></p>
-  <button class="btn" id="finalSubmit" type="button" disabled>Submit final ballot</button>
-  <p class="modeline" id="finalHint">Select at least one nominee. You can skip any category.</p>
-</section>
 <footer>Class of 2026 &middot; The Penultimate Awards</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog class="review-drawer" id="reviewDrawer" aria-labelledby="reviewTitle">
+  <div class="drawer-handle" aria-hidden="true"></div>
+  <div class="drawer-head">
+    <div><p class="eye">Review your ballot</p><h2 id="reviewTitle">Your selected awards</h2></div>
+    <button class="drawer-close" id="closeReview" type="button" aria-label="Close ballot review">&times;</button>
+  </div>
+  <div class="drawer-body">
+    <p class="review-empty" id="reviewEmpty">No awards selected yet. Choose at least one nominee to continue.</p>
+    <ol class="selected-list" id="selectedRows"></ol>
+  </div>
+  <div class="drawer-actions">
+    <p class="drawer-hint" id="reviewHint">Select at least one nominee. You may skip any other category.</p>
+    <button class="btn" id="continueToAuth" type="button" disabled>Continue</button>
+  </div>
+</dialog>
 <dialog class="verify" id="verifyDialog" aria-labelledby="verifyTitle">
+  <div class="drawer-handle" aria-hidden="true"></div>
   <form id="verifyForm">
     <p class="eye">Identity check</p>
     <h2 id="verifyTitle">Submit your ballot?</h2>
     <p class="verify-copy" id="identityPrivacy">Your ballot is final after submission. Your name and one-time code are checked separately from the anonymous ballot.</p>
-    <div class="verify-summary" id="verifySummary"></div>
+    <p class="modeline" id="identityAvailability" hidden></p>
     <label for="voterSearch">Search for your name</label>
     <input id="voterSearch" type="search" autocomplete="off" minlength="2" placeholder="Start typing your name">
     <div class="name-results" id="nameResults" role="listbox" aria-label="Matching names"></div>
