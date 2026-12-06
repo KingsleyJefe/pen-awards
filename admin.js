@@ -76,8 +76,24 @@ $("#saveDraft").addEventListener("click",async()=>{try{const {data,error}=await 
 $("#publishDraft").addEventListener("click",async()=>{if(!setId||!confirm("Publish this ballot? It locks when voting is scheduled or the first ballot is submitted."))return;const {error}=await db.rpc("publish_award_set",{p_set_id:setId});if(error)msg("#awardMessage",error.message||"Could not publish.");else{setId=null;await refresh();msg("#awardMessage","Ballot published.","success");}});
 $("#rosterFile").addEventListener("change",async()=>{try{const rows=(await sheet($("#rosterFile").files[0])).map(norm).map(r=>({name:first(r,["name","display_name","student_name"]),label:first(r,["label","disambiguator","class","group"])})).filter(r=>r.name);
  const counts={};rows.forEach(r=>counts[r.name.toLowerCase()]=(counts[r.name.toLowerCase()]||0)+1);if(rows.some(r=>counts[r.name.toLowerCase()]>1&&!r.label))throw Error("Duplicate names need a unique label.");$("#rosterFile").dataset.rows=JSON.stringify(rows);msg("#voterMessage",rows.length+" names loaded. Generate and download codes.","success");}catch(e){$("#rosterFile").dataset.rows="";msg("#voterMessage",e.message||"Could not read class list.");}});
-$("#makeCodes").addEventListener("click",async()=>{let voters=[];try{voters=JSON.parse($("#rosterFile").dataset.rows||"[]");}catch{}if(!voters.length){msg("#voterMessage","Choose a class list first.");return;}if(Number(stats?.eligible_voters||0)>0&&!confirm("This replaces unused codes and invalidates earlier code lists. Continue?"))return;
- $("#makeCodes").disabled=true;msg("#voterMessage","Generating codes…");const {data,error}=await db.functions.invoke("generate-voter-codes",{body:{voters:voters}});$("#makeCodes").disabled=false;
- if(error||!data?.codes){let t=data?.error||"";if(!t&&error?.context?.json)try{t=((await error.context.json())||{}).error||"";}catch{}msg("#voterMessage",t||"Could not generate codes.");return;}
- const csv="name,one_time_code\n"+data.codes.map(x=>'"'+x.name.replace(/"/g,'""')+'","'+x.code+'"').join("\n"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="penultimate-awards-private-codes.csv";a.click();URL.revokeObjectURL(url);$("#rosterFile").value="";$("#rosterFile").dataset.rows="";msg("#voterMessage",data.created+" codes generated. The plaintext file cannot be downloaded again.","success");await refresh();});
+$("#makeCodes").addEventListener("click",async()=>{
+ let voters=[];try{voters=JSON.parse($("#rosterFile").dataset.rows||"[]");}catch{}
+ if(!voters.length){msg("#voterMessage","Choose a class list first.");return;}
+ if(voters.length>1000){msg("#voterMessage","Upload no more than 1,000 voter names at a time.");return;}
+ if(Number(stats?.eligible_voters||0)>0&&!confirm("This replaces unused codes and invalidates earlier code lists. Continue?"))return;
+ $("#makeCodes").disabled=true;msg("#voterMessage","Generating codes…");
+ let data=null,error=null;
+ try{({data,error}=await db.functions.invoke("generate-voter-codes",{body:{voters:voters}}));}
+ catch(e){error=e;}
+ finally{$("#makeCodes").disabled=false;}
+ if(error||!data?.codes){
+  let t=data?.error||"";
+  if(!t&&error?.context?.json)try{t=((await error.context.json())||{}).error||"";}catch{}
+  if(!t)t=error?.message||"Could not generate codes.";
+  const status=error?.context?.status;if(status)t+=" (HTTP "+status+")";
+  msg("#voterMessage",t);return;
+ }
+ const csv="name,one_time_code\n"+data.codes.map(x=>'"'+x.name.replace(/"/g,'""')+'","'+x.code+'"').join("\n"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="penultimate-awards-private-codes.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $("#rosterFile").value="";$("#rosterFile").dataset.rows="";msg("#voterMessage",data.created+" codes generated. The plaintext file cannot be downloaded again.","success");await refresh();
+});
 view("overview");
