@@ -43,50 +43,40 @@ const sounds = {
 Object.values(sounds).forEach((sound) => { sound.preload = "auto"; sound.volume = 0.55; });
 const soundToggle = document.querySelector("#soundToggle");
 const soundToggleLabel = document.querySelector("#soundToggleLabel");
-const soundPreferenceKey = "penultimate-awards-sound";
-const backgroundSound = new Audio(new URL("./media/sounds/background.mp3", import.meta.url));
+const backgroundSound = document.querySelector("#backgroundSound");
 backgroundSound.loop = true;
-backgroundSound.preload = "auto";
-backgroundSound.volume = 0.12;
-let soundEnabled = true;
-try { soundEnabled = localStorage.getItem(soundPreferenceKey) !== "off"; } catch {}
-function clearBackgroundGestureFallback() {
-  document.removeEventListener("pointerdown", resumeBackgroundOnGesture);
-  document.removeEventListener("keydown", resumeBackgroundOnGesture);
-}
+backgroundSound.preload = "none";
+backgroundSound.volume = 0.07;
+let soundEnabled = false;
+let soundLabelTimeout = 0;
 function startBackgroundSound() {
   if (!soundEnabled || !backgroundSound.paused) return;
   try {
+    backgroundSound.preload = "auto";
     const playback = backgroundSound.play();
-    if (playback && typeof playback.then === "function") {
-      playback.then(clearBackgroundGestureFallback).catch(() => {});
-    }
+    if (playback && typeof playback.catch === "function") playback.catch(() => {});
   } catch {}
 }
-function resumeBackgroundOnGesture(event) {
-  const target = event.target instanceof Element ? event.target.closest("#soundToggle") : null;
-  if (target || !soundEnabled) return;
-  if (!backgroundSound.paused) { clearBackgroundGestureFallback(); return; }
-  startBackgroundSound();
-}
-document.addEventListener("pointerdown", resumeBackgroundOnGesture);
-document.addEventListener("keydown", resumeBackgroundOnGesture);
-function updateSoundToggle() {
+function updateSoundToggle(showLabel = false) {
   soundToggle.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
   soundToggle.setAttribute("aria-label", soundEnabled ? "Turn sounds off" : "Turn sounds on");
   soundToggleLabel.textContent = soundEnabled ? "Sound on" : "Sound off";
+  soundToggle.dataset.labelVisible = showLabel ? "true" : "false";
+  window.clearTimeout(soundLabelTimeout);
+  soundLabelTimeout = showLabel ? window.setTimeout(() => {
+    soundToggle.dataset.labelVisible = "false";
+    soundLabelTimeout = 0;
+  }, 3000) : 0;
 }
 updateSoundToggle();
 soundToggle.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
-  try { localStorage.setItem(soundPreferenceKey, soundEnabled ? "on" : "off"); } catch {}
   if (!soundEnabled) {
     Object.values(sounds).forEach((sound) => { sound.pause(); sound.currentTime = 0; });
     backgroundSound.pause();
   } else startBackgroundSound();
-  updateSoundToggle();
+  updateSoundToggle(true);
 });
-startBackgroundSound();
 function playSound(name) {
   if (!soundEnabled) return;
   const sound = sounds[name];
