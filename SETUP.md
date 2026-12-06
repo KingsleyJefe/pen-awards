@@ -1,4 +1,4 @@
-# Gilded Awards setup
+# The Penultimate Awards setup
 
 The project is a static public ballot plus a separate admin page, backed by Supabase. It has no live Supabase project configured yet, so the public page stays in preview mode until you create a project and add its public URL and key.
 
