@@ -88,8 +88,6 @@ const stage = document.querySelector("#stage");
 const acc = document.querySelector("#acc");
 const cats = [];
 track.style.setProperty("--n", N);
-if (preview) document.querySelector("#sample").hidden = false;
-
 function statusLabel() {
   if (preview) return "Awards preview";
   if (votingStatus === "open") return "Voting is open";
@@ -98,7 +96,6 @@ function statusLabel() {
   if (votingStatus === "draft") return "Ballot in preparation";
   return "Ballot temporarily unavailable";
 }
-document.querySelector("#heroStatus").textContent = statusLabel() + " · Class of 2026";
 function updateIdentityCopy() {
   document.querySelector("#identityPrivacy").textContent =
     settingsSnapshot && settingsSnapshot.anonymous_voting === false
@@ -111,7 +108,7 @@ acc.innerHTML = CATEGORIES.map((category, index) =>
   '<article class="cat" id="cat-' + index + '" data-i="' + index + '">' +
     '<button class="cat-h" type="button" aria-expanded="false" aria-controls="body-' + index + '">' +
       '<span class="n">' + pad(index + 1) + '</span>' +
-      '<span class="tw"><span class="t">' + esc(category.title) + '</span><span class="q">' + esc(category.line) + '</span></span>' +
+      '<span class="tw"><span class="t">' + esc(category.title) + '</span></span>' +
       '<span class="s" data-s></span>' +
     '</button>' +
     '<div class="cat-b" id="body-' + index + '" role="group" aria-label="' + esc(category.title) + ' nominees">' +
@@ -141,7 +138,7 @@ function goto(index) {
     document.querySelector("#done").scrollIntoView({ behavior: behavior, block: "start" });
     return;
   }
-  scrollTo({ top: trackTop + index * step + Math.min(24, step * 0.1), behavior: behavior });
+  scrollTo({ top: trackTop + index * step + step * 0.6, behavior: behavior });
 }
 function canChoose() {
   return !submitted && !ballotChanged && (preview || votingStatus === "open");
@@ -406,18 +403,12 @@ async function syncBallotState() {
       updateIdentityCopy();
     }
   }
-  document.querySelector("#heroStatus").textContent = statusLabel() + " · Class of 2026";
   paint();
 }
 if (db && !preview) {
   setInterval(syncBallotState, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncBallotState(); });
 }
-
-(function ticker() {
-  const one = CATEGORIES.map((category) => "<span>" + esc(category.title) + "</span>").join("");
-  document.querySelector("#tt").innerHTML = one + one + one + one;
-})();
 
 (function heroVideo() {
   const video = document.querySelector("#heroVideo");

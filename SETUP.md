@@ -21,7 +21,7 @@ The voter flow does not create Supabase Auth accounts. A voter searches the impo
 
 ## 2. Apply the database migration
 
-Open the project's SQL Editor, paste the contents of supabase/migrations/202612060001_awards_platform.sql, and run it once. It creates the schema, row-level security rules, photo bucket, result functions, and ballot transaction.
+Open the project's SQL Editor and run the files in supabase/migrations in filename order. For a project that already ran 202612060001_awards_platform.sql, run only the newer migration to apply its fix. The migrations create the schema, row-level security rules, photo bucket, result functions, and ballot transaction.
 
 ## 3. Create the first administrator
 

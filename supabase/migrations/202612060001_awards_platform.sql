@@ -408,7 +408,7 @@ begin
     or exists (select 1 from public.eligible_voters where used) then
     raise exception 'Voter codes cannot be replaced after voting begins';
   end if;
-  delete from public.eligible_voters;
+  delete from public.eligible_voters where true;
   for v_row in select value from jsonb_array_elements(p_voters)
   loop
     if length(trim(coalesce(v_row->>'display_name', ''))) = 0

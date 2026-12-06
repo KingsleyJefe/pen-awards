@@ -57,14 +57,27 @@ Deno.serve(async (req) => {
       p_actor_id: authData.user.id,
       p_voters: generated.map(({ id, display_name, code_hash }) => ({ id, display_name, code_hash })),
     });
-    if (insertError) return json({ error: "Codes could not be created or replaced. Check the class list and whether anyone has already voted." }, 400);
+    if (insertError) {
+      console.error("[generate-voter-codes] roster replacement failed:", insertError.message, insertError.code);
+      const knownReasons = [
+        "Admin access required",
+        "Voter list must contain between 1 and 1,000 entries",
+        "Voter codes cannot be replaced after voting begins",
+        "Voter entry is incomplete",
+      ];
+      const reason = knownReasons.find((message) => insertError.message?.includes(message));
+      return json({
+        error: reason ?? "Supabase could not save the voter list. Check the generate-voter-codes function logs.",
+      }, 400);
+    }
 
     // Plaintext codes are returned once. Only their SHA-256 digests are stored.
     return json({
       created: generated.length,
       codes: generated.map(({ display_name, code }) => ({ name: display_name, code })),
     });
-  } catch {
+  } catch (error) {
+    console.error("[generate-voter-codes] unexpected failure:", error instanceof Error ? error.message : String(error));
     return json({ error: "Codes could not be created. Please try again." }, 400);
   }
 });
