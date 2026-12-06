@@ -38,7 +38,8 @@ function art(name) {
 const sounds = {
   selection: new Audio(new URL("./media/sounds/selection.wav", import.meta.url)),
   button: new Audio(new URL("./media/sounds/button-click.wav", import.meta.url)),
-  success: new Audio(new URL("./media/sounds/success.wav", import.meta.url))
+  success: new Audio(new URL("./media/sounds/success.wav", import.meta.url)),
+  error: new Audio(new URL("./media/sounds/error.wav", import.meta.url))
 };
 Object.values(sounds).forEach((sound) => { sound.preload = "auto"; sound.volume = 0.55; });
 const soundToggle = document.querySelector("#soundToggle");
@@ -47,10 +48,10 @@ const backgroundSound = document.querySelector("#backgroundSound");
 backgroundSound.loop = true;
 backgroundSound.preload = "none";
 backgroundSound.volume = 0.07;
-let soundEnabled = false;
+let backgroundMusicEnabled = false;
 let soundLabelTimeout = 0;
 function startBackgroundSound() {
-  if (!soundEnabled || !backgroundSound.paused) return;
+  if (!backgroundMusicEnabled || !backgroundSound.paused) return;
   try {
     backgroundSound.preload = "auto";
     const playback = backgroundSound.play();
@@ -58,9 +59,9 @@ function startBackgroundSound() {
   } catch {}
 }
 function updateSoundToggle(showLabel = false) {
-  soundToggle.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
-  soundToggle.setAttribute("aria-label", soundEnabled ? "Turn sounds off" : "Turn sounds on");
-  soundToggleLabel.textContent = soundEnabled ? "Sound on" : "Sound off";
+  soundToggle.setAttribute("aria-pressed", backgroundMusicEnabled ? "true" : "false");
+  soundToggle.setAttribute("aria-label", backgroundMusicEnabled ? "Turn background music off" : "Turn background music on");
+  soundToggleLabel.textContent = backgroundMusicEnabled ? "Music on" : "Music off";
   soundToggle.dataset.labelVisible = showLabel ? "true" : "false";
   window.clearTimeout(soundLabelTimeout);
   soundLabelTimeout = showLabel ? window.setTimeout(() => {
@@ -70,15 +71,13 @@ function updateSoundToggle(showLabel = false) {
 }
 updateSoundToggle();
 soundToggle.addEventListener("click", () => {
-  soundEnabled = !soundEnabled;
-  if (!soundEnabled) {
-    Object.values(sounds).forEach((sound) => { sound.pause(); sound.currentTime = 0; });
+  backgroundMusicEnabled = !backgroundMusicEnabled;
+  if (!backgroundMusicEnabled) {
     backgroundSound.pause();
   } else startBackgroundSound();
   updateSoundToggle(true);
 });
 function playSound(name) {
-  if (!soundEnabled) return;
   const sound = sounds[name];
   if (!sound) return;
   sound.currentTime = 0;
@@ -320,7 +319,7 @@ document.querySelector("#openReview").addEventListener("click", openReview);
 document.querySelector("#closeReview").addEventListener("click", () => closeReview());
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target.closest("button") : null;
-  if (!target || target.disabled || target.matches(".card, .sound-toggle")) return;
+  if (!target || target.disabled || target.matches(".card")) return;
   playSound("button");
 }, true);
 reviewDrawer.addEventListener("close", () => document.querySelector("#openReview").setAttribute("aria-expanded", "false"));
@@ -343,6 +342,10 @@ const chosenName = document.querySelector("#chosenName");
 const codeInput = document.querySelector("#accessCode");
 const errorBox = document.querySelector("#verifyError");
 const submitButton = document.querySelector("#verifySubmit");
+function showVerificationError(message) {
+  errorBox.textContent = message;
+  playSound("error");
+}
 let verificationClosing = false;
 let verificationCloseTimer = 0;
 
@@ -393,7 +396,7 @@ search.addEventListener("input", () => {
       data = response.data;
     } catch {
       if (sequence !== searchSequence) return;
-      errorBox.textContent = "Name search is temporarily unavailable. Please try again.";
+      showVerificationError("Name search is temporarily unavailable. Please try again.");
       return;
     }
     (data.matches || []).forEach((match) => {
@@ -433,20 +436,20 @@ dialog.addEventListener("close", () => {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!canSubmit()) {
-    errorBox.textContent = preview
+    showVerificationError(preview
       ? "Preview only: identity verification and ballot submission are unavailable until live voting is enabled."
-      : "Voting is not currently open. Please try again when the ballot is available.";
+      : "Voting is not currently open. Please try again when the ballot is available.");
     return;
   }
-  if (!voterId.value) { errorBox.textContent = "Search for your name and select it from the list."; return; }
-  if (!codeInput.value.trim()) { errorBox.textContent = "Enter the one-time code you received."; return; }
-  if (!document.querySelector("#finalAck").checked) { errorBox.textContent = "Confirm that this ballot is final."; return; }
+  if (!voterId.value) { showVerificationError("Search for your name and select it from the list."); return; }
+  if (!codeInput.value.trim()) { showVerificationError("Enter the one-time code you received."); return; }
+  if (!document.querySelector("#finalAck").checked) { showVerificationError("Confirm that this ballot is final."); return; }
 
   const picks = CATEGORIES.filter((category) => selection[category.id]).map((category) => ({
     category_id: category.id,
     nominee_id: selection[category.id]
   }));
-  if (!picks.length) { errorBox.textContent = "Choose at least one award before submitting."; return; }
+  if (!picks.length) { showVerificationError("Choose at least one award before submitting."); return; }
   const fingerprint = voterId.value + "|" + codeInput.value.trim().toUpperCase() + "|" + JSON.stringify(picks);
   if (!requestId || requestFingerprint !== fingerprint) {
     requestId = crypto.randomUUID();
@@ -481,7 +484,7 @@ form.addEventListener("submit", async (event) => {
     if (!message && error && error.context && typeof error.context.json === "function") {
       try { message = ((await error.context.json()) || {}).error || ""; } catch {}
     }
-    errorBox.textContent = message || "We couldn't confirm the submission. Try again; the same request is safe to retry.";
+    showVerificationError(message || "We couldn't confirm the submission. Try again; the same request is safe to retry.");
     paint();
     return;
   }
