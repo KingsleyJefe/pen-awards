@@ -45,6 +45,9 @@
     .table-wrap{max-width:100%;overflow:auto;border:1px solid var(--line)}table{width:100%;border-collapse:collapse;font-size:12px}th{background:#f0eadf;text-align:left;color:#655b4a;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
     th,td{padding:9px 10px;border-bottom:1px solid #e9e2d5;vertical-align:middle}tbody tr:last-child td{border-bottom:0}
     td input{min-width:120px;height:35px;border-color:#e4ddcf;font-size:12px;padding:0 8px}td input.photo{min-width:170px}
+    .category-group-row td{padding:0;background:#f7f3ea;border-bottom:1px solid var(--line)}.category-toggle{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;border:0;background:transparent;color:var(--ink);text-align:left}.category-toggle:hover{background:#eee7d9}.category-chevron{width:8px;height:8px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:rotate(45deg) translateY(-2px);transition:transform .16s ease}.category-toggle[aria-expanded=false] .category-chevron{transform:rotate(-45deg)}.category-count{margin-left:auto;color:var(--mute);font-size:11px}
+    .admin-dialog{width:min(440px,calc(100% - 28px));padding:26px;border:1px solid var(--line);background:var(--panel);color:var(--ink);box-shadow:0 24px 80px #17140f33}.admin-dialog::backdrop{background:#17140f88}.admin-dialog h3{margin:0;font:italic 30px/1 var(--display)}.admin-dialog p{margin:10px 0;color:var(--mute);font-size:13px}.admin-dialog label{margin-top:18px}.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
+    .ballot-preview{border:1px solid #30291d;background:#110f0b;color:#f4f0e7}.preview-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #30291d}.preview-toolbar .btn.secondary{border-color:#746445;color:#f4f0e7}.preview-toolbar .btn.secondary:hover{background:#ffffff10}.preview-label{color:#c9a45c;font-size:10px;letter-spacing:.18em;text-transform:uppercase}.preview-page{padding:clamp(20px,4vw,42px);background:radial-gradient(120% 50% at 50% 0,#21190b 0,#110f0b 72%)}.preview-page h3{margin:0 0 25px;font:italic clamp(28px,4vw,40px)/1.04 var(--display);color:#efd699}.preview-category{padding:18px 0 22px;border-top:1px solid #ffffff2b}.preview-category h4{margin:0 0 14px;font:italic 25px/1.1 var(--display);color:#f4f0e7}.preview-rail{display:flex;gap:12px;overflow-x:auto;padding:0 0 8px;scroll-snap-type:x mandatory}.preview-card{position:relative;flex:0 0 clamp(150px,22vw,205px);aspect-ratio:4/5;overflow:hidden;border:1px solid #c9a45c66;border-radius:999px 999px 8px 8px;background:#211b12;scroll-snap-align:start}.preview-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}.preview-initials{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#76603255,transparent 42%);font:italic 56px/1 var(--display);color:#efd699cc}.preview-nominee-name{position:absolute;right:0;bottom:0;left:0;padding:45px 12px 16px;background:linear-gradient(transparent,#0a0907f2 55%);text-align:center;font-size:13px;letter-spacing:.06em}.preview-empty{padding:42px 20px;text-align:center;color:#b9ae96;font-size:13px}
     .bar-row{display:grid;grid-template-columns:minmax(100px,180px) 1fr 55px;gap:12px;align-items:center;margin:12px 0;font-size:12px}
     .bar-track{height:7px;background:#eee8dc}.bar-fill{height:100%;background:linear-gradient(90deg,#9a7131,#d2b56d)}
     .audit{display:grid;gap:0}.audit-row{display:grid;grid-template-columns:155px 95px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #ece6db;font-size:12px}
@@ -116,16 +119,23 @@
             <div class="toolbar" style="margin:16px 0">
               <select id="draftSelect" aria-label="Saved drafts"><option value="">New draft</option></select>
               <button class="btn secondary" id="loadDraft">Load selected draft</button>
-              <button class="btn secondary" id="clearDraft">Clear preview</button>
+              <button class="btn secondary" id="clearDraft">Clear draft</button>
             </div>
             <div id="awardMessage" class="message" role="status"></div>
-            <div class="table-wrap" id="awardTableWrap" hidden>
-              <table><thead><tr><th>Category</th><th>Category description</th><th>Nominee</th><th>Nominee description</th><th>Photo URL or upload</th><th>Remove</th></tr></thead><tbody id="awardRows"></tbody></table>
+            <div id="awardEditor">
+              <div class="table-wrap" id="awardTableWrap" hidden>
+                <table><thead><tr><th>Category</th><th>Category description</th><th>Nominee</th><th>Nominee description</th><th>Photo URL or upload</th><th>Remove</th></tr></thead><tbody id="awardRows"></tbody></table>
+              </div>
+              <div class="toolbar" id="rowTools" style="margin-top:12px" hidden>
+                <button class="btn secondary" id="addNominee" type="button">Add nominee</button>
+                <button class="btn secondary" id="addCategory" type="button">Add category</button>
+                <button class="btn secondary" id="togglePreview" type="button">Preview ballot</button>
+              </div>
             </div>
-            <div class="toolbar" id="rowTools" style="margin-top:12px" hidden>
-              <button class="btn secondary" id="addNominee" type="button">Add nominee</button>
-              <button class="btn secondary" id="addCategory" type="button">Add category</button>
-            </div>
+            <section class="ballot-preview" id="ballotPreview" aria-label="Voter-facing ballot preview" hidden>
+              <div class="preview-toolbar"><span class="preview-label">Voter-facing preview</span><button class="btn secondary" id="backToEditor" type="button">Back to editing</button></div>
+              <div class="preview-page" id="previewContent"></div>
+            </section>
             <div class="toolbar" style="margin-top:16px">
               <button class="btn gold" id="saveDraft">Save as draft</button>
               <button class="btn" id="publishDraft" disabled>Publish reviewed ballot</button>
@@ -189,6 +199,15 @@
       </div>
     </main>
   </div>
+  <dialog class="admin-dialog" id="addNomineeDialog" aria-labelledby="addNomineeTitle">
+    <form id="addNomineeForm">
+      <h3 id="addNomineeTitle">Add a nominee</h3>
+      <p>Choose the category this nominee belongs to.</p>
+      <label for="nomineeCategory">Category</label>
+      <select id="nomineeCategory" required></select>
+      <div class="dialog-actions"><button class="btn secondary" id="cancelAddNominee" type="button">Cancel</button><button class="btn gold" type="submit">Add nominee</button></div>
+    </form>
+  </dialog>
   <script type="module" src="admin.js"></script>
 </body>
 </html>
