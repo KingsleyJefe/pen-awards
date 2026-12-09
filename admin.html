@@ -48,13 +48,14 @@
     .category-group-row td{padding:0;background:#f7f3ea;border-bottom:1px solid var(--line)}.category-toggle{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;border:0;background:transparent;color:var(--ink);text-align:left}.category-toggle:hover{background:#eee7d9}.category-chevron{width:8px;height:8px;border-right:1.5px solid var(--gold);border-bottom:1.5px solid var(--gold);transform:rotate(45deg) translateY(-2px);transition:transform .16s ease}.category-toggle[aria-expanded=false] .category-chevron{transform:rotate(-45deg)}.category-count{margin-left:auto;color:var(--mute);font-size:11px}
     .admin-dialog{width:min(440px,calc(100% - 28px));padding:26px;border:1px solid var(--line);background:var(--panel);color:var(--ink);box-shadow:0 24px 80px #17140f33}.admin-dialog::backdrop{background:#17140f88}.admin-dialog h3{margin:0;font:italic 30px/1 var(--display)}.admin-dialog p{margin:10px 0;color:var(--mute);font-size:13px}.admin-dialog label{margin-top:18px}.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
     .ballot-preview{border:1px solid #30291d;background:#110f0b;color:#f4f0e7}.preview-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #30291d}.preview-toolbar .btn.secondary{border-color:#746445;color:#f4f0e7}.preview-toolbar .btn.secondary:hover{background:#ffffff10}.preview-label{color:#c9a45c;font-size:10px;letter-spacing:.18em;text-transform:uppercase}.preview-page{padding:clamp(20px,4vw,42px);background:radial-gradient(120% 50% at 50% 0,#21190b 0,#110f0b 72%)}.preview-page h3{margin:0 0 25px;font:italic clamp(28px,4vw,40px)/1.04 var(--display);color:#efd699}.preview-category{padding:18px 0 22px;border-top:1px solid #ffffff2b}.preview-category h4{margin:0 0 14px;font:italic 25px/1.1 var(--display);color:#f4f0e7}.preview-rail{display:flex;gap:12px;overflow-x:auto;padding:0 0 8px;scroll-snap-type:x mandatory}.preview-card{position:relative;flex:0 0 clamp(150px,22vw,205px);aspect-ratio:4/5;overflow:hidden;border:1px solid #c9a45c66;border-radius:999px 999px 8px 8px;background:#211b12;scroll-snap-align:start}.preview-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top}.preview-initials{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#76603255,transparent 42%);font:italic 56px/1 var(--display);color:#efd699cc}.preview-nominee-name{position:absolute;right:0;bottom:0;left:0;padding:45px 12px 16px;background:linear-gradient(transparent,#0a0907f2 55%);text-align:center;font-size:13px;letter-spacing:.06em}.preview-empty{padding:42px 20px;text-align:center;color:#b9ae96;font-size:13px}
+    .recovery-note{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}.recovery-note strong{display:block}.recovery-note .hint{display:block;margin-top:3px}.recovery-actions{display:flex;gap:8px;flex:none}.progress-status{flex:1;min-width:180px}
     .bar-row{display:grid;grid-template-columns:minmax(100px,180px) 1fr 55px;gap:12px;align-items:center;margin:12px 0;font-size:12px}
     .bar-track{height:7px;background:#eee8dc}.bar-fill{height:100%;background:linear-gradient(90deg,#9a7131,#d2b56d)}
     .audit{display:grid;gap:0}.audit-row{display:grid;grid-template-columns:155px 95px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #ece6db;font-size:12px}
     .audit-row time,.audit-row .muted{color:var(--mute)}.empty{padding:24px;text-align:center;color:var(--mute);font-size:13px}
     .warn{color:var(--red);font-size:12px}.success{color:var(--green);font-size:12px}
     @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr}}
-    @media(max-width:700px){.shell{grid-template-columns:1fr}.side{position:relative;height:auto;padding:18px 14px 10px}.brand{margin-left:5px}.brand-sub{margin:4px 5px 14px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;border-left:0;border-bottom:2px solid transparent}.nav button.active{border-bottom-color:var(--gold-light)}.side-bottom{display:none}.topbar{min-height:62px}.content{padding-top:24px}.page-intro{align-items:start;flex-direction:column}.form-grid{grid-template-columns:1fr}}
+    @media(max-width:700px){.shell{grid-template-columns:1fr}.side{position:relative;height:auto;padding:18px 14px 10px}.brand{margin-left:5px}.brand-sub{margin:4px 5px 14px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;border-left:0;border-bottom:2px solid transparent}.nav button.active{border-bottom-color:var(--gold-light)}.side-bottom{display:none}.topbar{min-height:62px}.content{padding-top:24px}.page-intro{align-items:start;flex-direction:column}.form-grid{grid-template-columns:1fr}.recovery-note{align-items:flex-start;flex-direction:column}.recovery-actions{flex-wrap:wrap}.progress-status{flex-basis:100%}}
     @media(max-width:430px){.grid{grid-template-columns:1fr 1fr;gap:8px}.metric{padding:14px;min-height:95px}.metric strong{font-size:28px}.surface{padding:16px}.audit-row{grid-template-columns:1fr 70px}.audit-row span:last-child{grid-column:1/-1}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
   </style>
@@ -92,6 +93,10 @@
     <main class="main">
       <header class="topbar"><h1 id="sectionTitle">Overview</h1><div class="user" id="topUser"></div></header>
       <div class="content">
+        <div class="note recovery-note" id="recoveryNotice" hidden>
+          <div><strong>Unsaved ballot progress found</strong><span class="hint">Saved on this device at <time id="recoverySavedAt"></time>.</span></div>
+          <div class="recovery-actions"><button class="btn gold" id="restoreProgress" type="button">Restore progress</button><button class="btn secondary" id="discardProgress" type="button">Discard recovery</button></div>
+        </div>
         <section class="view" id="view-overview">
           <div class="page-intro"><div><div class="eyebrow">Awards management</div><h2>Good evening.</h2><p>Prepare the ballot, verify the voter list, and manage the voting window from one place.</p><span class="hint" id="syncState">Connecting to Supabase…</span></div><span class="status" id="overviewStatus" data-state="draft">Draft</span></div>
           <div class="grid">
@@ -137,9 +142,12 @@
               <div class="preview-page" id="previewContent"></div>
             </section>
             <div class="toolbar" style="margin-top:16px">
+              <button class="btn secondary" id="saveProgress" type="button">Save progress</button>
+              <span class="hint progress-status" id="progressStatus" role="status" aria-live="polite">Changes auto-save on this device.</span>
               <button class="btn gold" id="saveDraft">Save as draft</button>
               <button class="btn" id="publishDraft" disabled>Publish reviewed ballot</button>
             </div>
+            <p class="hint">Save progress keeps a recovery copy in this browser. Save as draft stores the ballot in Supabase.</p>
             <p class="hint">Once voting is scheduled or a ballot is submitted, the published categories and nominees are locked.</p>
           </div>
         </section>
