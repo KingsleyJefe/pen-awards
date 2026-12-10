@@ -179,7 +179,11 @@ acc.innerHTML = CATEGORIES.map((category, index) =>
         '</button>'
       ).join("") + '</div>' +
       (index < N - 1 ? '<p class="next-category"><span>Up next</span><strong>' + esc(CATEGORIES[index + 1].title) + '</strong></p>' : '') +
-      '<div class="act"><p class="pick" data-pick></p><button class="btn" type="button" data-go></button></div>' +
+      '<div class="act">' +
+        '<button class="btn secondary" type="button" data-prev aria-label="Previous category">Previous</button>' +
+        '<p class="pick" data-pick></p>' +
+        '<button class="btn" type="button" data-go></button>' +
+      '</div>' +
     '</div>' +
   '</article>'
 ).join("");
@@ -193,7 +197,7 @@ function measure() {
 }
 function goto(index) {
   const behavior = reduce ? "auto" : "smooth";
-  if (index >= N) return;
+  if (index < 0 || index >= N) return;
   scrollTo({ top: trackTop + index * step + step * 0.6, behavior: behavior });
 }
 function canChoose() {
@@ -203,6 +207,7 @@ function canSubmit() {
   return Boolean(db && !preview && votingStatus === "open" && !submitted && !ballotChanged);
 }
 const reviewDrawer = document.querySelector("#reviewDrawer");
+const successDialog = document.querySelector("#successDialog");
 const continueToAuth = document.querySelector("#continueToAuth");
 let reviewClosing = false;
 let reviewCloseTimer = 0;
@@ -244,9 +249,26 @@ function openReview() {
   }
   paint();
   reviewDrawer.showModal();
-  document.querySelector("#openReview").setAttribute("aria-expanded", "true");
+  const trigger = cats[N - 1]?.querySelector("[data-go]");
+  if (trigger) trigger.setAttribute("aria-expanded", "true");
   requestAnimationFrame(() => reviewDrawer.classList.add("is-visible"));
 }
+let successCloseTimer = 0;
+function openSuccess() {
+  if (successDialog.open) return;
+  successDialog.showModal();
+  requestAnimationFrame(() => successDialog.classList.add("is-visible"));
+}
+function closeSuccess() {
+  if (!successDialog.open) return;
+  successDialog.classList.remove("is-visible");
+  clearTimeout(successCloseTimer);
+  if (reduce) { successDialog.close(); return; }
+  successCloseTimer = setTimeout(() => {
+    if (successDialog.open) successDialog.close();
+  }, 380);
+}
+
 function selectedBallotMarkup() {
   return CATEGORIES.map((category) => {
     const nominee = category.nominees.find((item) => item.id === selection[category.id]);
@@ -271,9 +293,22 @@ function paint() {
     element.querySelector("[data-pick]").textContent = pick
       ? "Selected · " + ((category.nominees.find((n) => n.id === pick) || {}).name || "")
       : "Choose one nominee or skip";
+    const previousButton = element.querySelector("[data-prev]");
+    previousButton.hidden = index === 0;
     const button = element.querySelector("[data-go]");
-    button.hidden = index === N - 1;
-    button.textContent = "Next category";
+    button.textContent = index === N - 1 ? (submitted ? "Ballot submitted" : "Cast Your Votes") : "Next category";
+    button.dataset.mode = index === N - 1 ? "review" : "next";
+    if (index === N - 1) {
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-controls", "reviewDrawer");
+      button.setAttribute("aria-expanded", reviewDrawer.open ? "true" : "false");
+      button.disabled = submitted || ballotChanged;
+    } else {
+      button.removeAttribute("aria-haspopup");
+      button.removeAttribute("aria-controls");
+      button.removeAttribute("aria-expanded");
+      button.disabled = false;
+    }
   });
 
   document.querySelector("#trayCount").textContent = chosen + "/" + N + " selected";
@@ -319,16 +354,23 @@ cats.forEach((element, index) => {
     playSound("selection");
     paint();
   }));
-  if (index < N - 1) element.querySelector("[data-go]").addEventListener("click", () => goto(index + 1));
+  element.querySelector("[data-prev]").addEventListener("click", () => goto(index - 1));
+  element.querySelector("[data-go]").addEventListener("click", () => {
+    if (index < N - 1) goto(index + 1);
+    else openReview();
+  });
 });
-document.querySelector("#openReview").addEventListener("click", openReview);
 document.querySelector("#closeReview").addEventListener("click", () => closeReview());
+document.querySelector("#closeSuccess").addEventListener("click", closeSuccess);
+document.querySelector("#successDone").addEventListener("click", closeSuccess);
+successDialog.addEventListener("cancel", (event) => { event.preventDefault(); closeSuccess(); });
+successDialog.addEventListener("click", (event) => { if (event.target === successDialog) closeSuccess(); });
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target.closest("button") : null;
   if (!target || target.disabled || target.matches(".card")) return;
   playSound("button");
 }, true);
-reviewDrawer.addEventListener("close", () => document.querySelector("#openReview").setAttribute("aria-expanded", "false"));
+reviewDrawer.addEventListener("close", () => cats[N - 1]?.querySelector("[data-go]").setAttribute("aria-expanded", "false"));
 reviewDrawer.addEventListener("cancel", (event) => { event.preventDefault(); closeReview(); });
 reviewDrawer.addEventListener("click", (event) => { if (event.target === reviewDrawer) closeReview(); });
 continueToAuth.addEventListener("click", () => {
@@ -466,7 +508,9 @@ dialog.addEventListener("close", () => {
   verificationClosing = false;
   clearTimeout(verificationCloseTimer);
   if (!submitted) errorBox.textContent = "";
-  if (dialog.returnValue === "back" && !submitted) requestAnimationFrame(openReview);
+  const closeReason = dialog.returnValue;
+  if (closeReason === "back" && !submitted) requestAnimationFrame(openReview);
+  else if (closeReason === "submitted") requestAnimationFrame(openSuccess);
   dialog.returnValue = "";
 });
 form.addEventListener("submit", async (event) => {
@@ -532,7 +576,6 @@ form.addEventListener("submit", async (event) => {
   voterId.value = "";
   closeVerification("submitted");
   playSound("success");
-  toast("Your ballot was submitted.");
   paint();
 });
 
@@ -556,14 +599,6 @@ document.querySelector("#cue").addEventListener("click", (event) => {
   event.preventDefault();
   scrollTo({ top: trackTop - Math.round(innerHeight * 0.08), behavior: reduce ? "auto" : "smooth" });
 });
-
-function toast(message) {
-  const element = document.querySelector("#toast");
-  element.textContent = message;
-  element.classList.add("show");
-  clearTimeout(toast.timeout);
-  toast.timeout = setTimeout(() => element.classList.remove("show"), 2800);
-}
 
 async function syncBallotState() {
   if (!db || preview || submitted) return;

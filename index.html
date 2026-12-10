@@ -48,18 +48,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webki
 <audio id="backgroundSound" src="media/sounds/background.mp3" loop preload="none" aria-hidden="true"></audio>
 
 <style>
-.vote-tray{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 16px;border:1px solid rgba(201,164,92,.38);border-radius:999px;background:rgba(18,15,10,.94);box-shadow:0 12px 44px rgba(0,0,0,.48);backdrop-filter:blur(16px);transform:translateX(-50%)}
-.vote-count{color:var(--gold-hi);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tray-btn{height:44px;padding:0 18px;font-size:11px;letter-spacing:.06em;text-transform:none;white-space:nowrap}
-.vote-tray .btn:disabled{opacity:.72}
-@media(max-width:360px){.vote-tray{gap:7px;padding-left:12px}.tray-btn{padding:0 13px;font-size:10px}.vote-count{font-size:11px}}
-</style>
-<div class="vote-tray" role="group" aria-label="Ballot actions">
-  <p class="vote-count" id="trayCount" aria-live="polite">0/6 selected</p>
-  <button class="btn tray-btn" id="openReview" type="button" aria-haspopup="dialog" aria-controls="reviewDrawer" aria-expanded="false">Cast Your Votes</button>
-</div>
-
-<style>
 .hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;isolation:isolate;--p:0}
 .hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;z-index:-3;display:block;background:var(--ink);filter:brightness(.72) contrast(1.04)}
 @media (max-aspect-ratio:3/5){.hero video{object-fit:cover}}
@@ -98,9 +86,10 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 
 <style>
 .track{position:relative;--step:78svh;height:calc(100svh + var(--n)*var(--step));background:radial-gradient(130% 55% at 50% 0,#1a150b 0,var(--ink) 72%)}
-.stage{position:sticky;top:0;height:100svh;padding:calc(56px + env(safe-area-inset-top)) 0 calc(112px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+.stage{position:sticky;top:0;height:100svh;padding:calc(56px + env(safe-area-inset-top)) 0 calc(28px + env(safe-area-inset-bottom));display:flex;justify-content:center}
 .vote-stage{width:100%;max-width:640px;min-height:0;display:flex;flex-direction:column}
 .vote-title{flex:none;padding:8px 20px 26px;font:italic clamp(30px,4.7vw,42px)/1.02 var(--display);letter-spacing:-.01em;color:var(--gold-hi);text-wrap:balance}
+.vote-title .vote-count{display:block;margin-top:12px;color:var(--gold);font:500 11px/1.4 var(--body);font-style:normal;letter-spacing:.14em;text-transform:uppercase}
 .acc{width:100%;max-width:640px;flex:1 1 auto;display:flex;flex-direction:column;min-height:0;border-bottom:1px solid var(--line)}
 .cat{display:flex;flex-direction:column;flex:0 0 48px;min-height:48px;overflow:hidden;border-top:1px solid var(--line);transition:flex-grow .85s var(--ease),flex-basis .85s var(--ease)}
 .cat.on{flex:1 1 0}
@@ -139,11 +128,13 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 .card.sel .mark{transform:scale(1)}
 .card.sel .ini{color:#fff;transform:translateY(-50%) scale(1.06)}
 @media (hover:hover){.card:hover{transform:translateY(-4px);border-color:var(--gold)}}
-.act{display:flex;align-items:center;gap:14px;padding:0 20px 6px;flex:none}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 20px 6px;flex:none}
+.act .btn{height:46px;padding:0 14px;font-size:10px;letter-spacing:.08em}
+.act .btn.secondary{border:1px solid var(--line);background:transparent;color:var(--ivory)}
 .next-category{display:flex;align-items:baseline;gap:9px;flex:none;padding:0 20px 10px;color:#b9ae96;font-size:11px}
 .next-category span{color:var(--gold);font-size:9px;letter-spacing:.16em;text-transform:uppercase}
 .next-category strong{overflow:hidden;color:var(--gold-hi);font:italic 17px/1.2 var(--display);text-overflow:ellipsis;white-space:nowrap}
-.pick{flex:1;min-width:0;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick{min-width:0;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .btn{flex:none;height:50px;padding:0 24px;border-radius:999px;background:linear-gradient(120deg,#b08a3e,#efd699 50%,#c9a45c);color:var(--ink);font-size:11.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;text-align:center;transition:transform .3s,opacity .3s,background .3s}
 .btn:active{transform:scale(.97)}
 .btn:disabled{background:none;border:1px solid var(--line);color:var(--mute);cursor:default}
@@ -152,8 +143,9 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 @keyframes spark{from{opacity:1}to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(260deg) scale(.4)}}
 @media (min-width:800px){.rail{justify-content:safe center}.card{flex-basis:200px}}
 @media(max-width:600px){
-  .stage{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .stage{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
   .vote-title{padding-bottom:20px;font-size:26px}
+  .vote-title .vote-count{margin-top:8px;font-size:10px}
   .cat{flex:0 0 44px;min-height:44px}
   .cat-h{height:44px}
   .cat.on .cat-h{height:76px}
@@ -162,21 +154,22 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
   .next-category strong{font-size:16px}
 }
 @media(max-width:600px) and (max-height:740px){
-  .stage{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .stage{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))}
   .vote-title{padding:0 20px 14px;font-size:22px}
+  .vote-title .vote-count{margin-top:6px;font-size:9px}
   .cat.on .cat-h{height:60px}
   .cat.on:not(:last-child){margin-bottom:12px}
   .cat.on .cat-b{overflow-y:auto;overscroll-behavior-y:contain}
   .rail{min-height:112px;padding-bottom:8px}
-  .act{position:sticky;bottom:0;z-index:2;gap:8px;padding:6px 14px 2px;background:linear-gradient(rgba(10,9,7,.88),var(--ink))}
-  .act .btn{height:44px;padding:0 14px;font-size:10px}
-  .pick{font-size:11px}
+  .act{position:sticky;bottom:0;z-index:2;gap:6px;padding:6px 10px 2px;background:linear-gradient(rgba(10,9,7,.88),var(--ink))}
+  .act .btn{height:44px;padding:0 10px;font-size:9px;letter-spacing:.04em}
+  .pick{font-size:10px}
 }
 </style>
 <section class="track" id="vote" style="--n:6" aria-labelledby="voteTitle">
   <div class="stage" id="stage">
     <div class="vote-stage">
-      <h2 class="vote-title" id="voteTitle">The realm awaits your judgement. Choose wisely.</h2>
+      <h2 class="vote-title" id="voteTitle">The realm awaits your judgement. Choose wisely.<span class="vote-count" id="trayCount" aria-live="polite">0/6 selected</span></h2>
       <div class="acc" id="acc"></div>
     </div>
   </div>
@@ -194,8 +187,6 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 .rr i b{display:block;height:100%;background:linear-gradient(90deg,#8a6a2c,var(--gold-hi));transform-origin:0;transition:width .8s var(--ease)}
 .rr em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--gold-hi)}
 footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:center;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
-.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,24px);opacity:0;max-width:calc(100% - 40px);padding:12px 20px;border:1px solid var(--line);border-radius:999px;background:#17130c;color:var(--ivory);font-size:13px;text-align:center;pointer-events:none;transition:opacity .4s,transform .6s var(--ease)}
-.toast.show{opacity:1;transform:translate(-50%,0)}
 .review-drawer{position:fixed;inset:auto auto 0 50%;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(84svh,780px);margin:0;padding:20px 22px calc(18px + env(safe-area-inset-bottom));overflow:hidden;border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;background:#100e09;color:var(--ivory);box-shadow:0 -20px 90px rgba(0,0,0,.58);opacity:0;transform:translate(-50%,100%);transition:transform .34s cubic-bezier(.32,.72,0,1),opacity .24s ease}
 .review-drawer:not([open]){display:none}
 .review-drawer.is-visible{opacity:1;transform:translate(-50%,0)}
@@ -208,6 +199,13 @@ footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:cen
 .drawer-body{flex:1;min-height:72px;overflow:auto;overscroll-behavior:contain;padding:8px 0}
 .selected-list{list-style:none;margin:0;padding:0}
 .selected-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:baseline;padding:14px 2px;border-bottom:1px solid var(--line)}
+.support-panel{margin:12px 0 8px;padding:16px;border:1px solid var(--line);border-radius:12px;background:rgba(201,164,92,.07)}
+.support-panel .eye{margin:0 0 10px;animation:none}
+.support-panel>p:not(.eye){color:#d9cfb8;font-size:13px}
+.support-details{display:grid;gap:8px;margin:14px 0 0;user-select:text}
+.support-details div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding-top:8px;border-top:1px solid var(--line)}
+.support-details dt{color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.support-details dd{margin:0;color:var(--gold-hi);font-size:14px;font-weight:600;overflow-wrap:anywhere}
 .selected-list .award{font-family:var(--display);font-style:italic;font-size:20px}
 .selected-list .nominee{color:var(--gold-hi);font-size:12px;letter-spacing:.12em;text-align:right;text-transform:uppercase}
 .review-empty{padding:20px 2px;color:var(--mute);font-size:14px}
@@ -242,7 +240,6 @@ footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:cen
 @media(max-width:480px){.verify{padding-left:18px;padding-right:18px}.verify-actions{flex-direction:column-reverse}.verify-actions .btn{width:100%}}
 </style>
 <footer>Class of 2026 &middot; The Penultimate Awards</footer>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog class="review-drawer" id="reviewDrawer" aria-labelledby="reviewTitle">
   <div class="drawer-handle" aria-hidden="true"></div>
   <div class="drawer-head">
@@ -256,6 +253,29 @@ footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:cen
   <div class="drawer-actions">
     <p class="drawer-hint" id="reviewHint">Select at least one nominee. You may skip any other category.</p>
     <button class="btn" id="continueToAuth" type="button" disabled>Continue</button>
+  </div>
+</dialog>
+<dialog class="review-drawer success-drawer" id="successDialog" aria-labelledby="successTitle">
+  <div class="drawer-handle" aria-hidden="true"></div>
+  <div class="drawer-head">
+    <div><p class="eye">Submission received</p><h2 id="successTitle">Thank you for voting</h2></div>
+    <button class="drawer-close" id="closeSuccess" type="button" aria-label="Close submission confirmation">&times;</button>
+  </div>
+  <div class="drawer-body">
+    <p class="success-copy">Your ballot has been submitted successfully. Your vote is final.</p>
+    <section class="support-panel" aria-labelledby="supportTitle">
+      <p class="eye" id="supportTitle">Support the awards</p>
+      <p>We need your financial support to help make the awards happen. You can send it to this account:</p>
+      <dl class="support-details">
+        <div><dt>Account number</dt><dd>8145910410</dd></div>
+        <div><dt>Provider</dt><dd>PalmPay</dd></div>
+        <div><dt>Account name</dt><dd>Onubogu Caleb</dd></div>
+      </dl>
+    </section>
+  </div>
+  <div class="drawer-actions">
+    <p class="drawer-hint">Thank you for taking part and supporting the awards.</p>
+    <button class="btn" id="successDone" type="button">Done</button>
   </div>
 </dialog>
 <dialog class="verify" id="verifyDialog" aria-labelledby="verifyTitle">
