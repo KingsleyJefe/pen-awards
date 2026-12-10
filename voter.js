@@ -137,6 +137,7 @@ const track = document.querySelector("#vote");
 const stage = document.querySelector("#stage");
 const acc = document.querySelector("#acc");
 const cats = [];
+if (N > 6) track.classList.add("many-categories");
 track.style.setProperty("--n", N);
 function updateIdentityCopy() {
   document.querySelector("#identityPrivacy").textContent =
