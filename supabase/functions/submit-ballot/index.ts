@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
     if (error) {
       const msg = error.message ?? "";
       if (msg.includes("not open")) return json({ error: "Voting is not open right now." }, 409);
+      if (msg.includes("Make-up code cannot be used")) return json({ error: "This make-up code cannot be used for a category on the earlier ballot. Check the category list sent with the code." }, 400);
       if (msg.includes("Name or code") || msg.includes("already been used")) {
         return json({ error: "The name and code could not be verified, or this code has already been used." }, 401);
       }

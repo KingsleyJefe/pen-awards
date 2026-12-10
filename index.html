@@ -140,6 +140,9 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
 .card.sel .ini{color:#fff;transform:translateY(-50%) scale(1.06)}
 @media (hover:hover){.card:hover{transform:translateY(-4px);border-color:var(--gold)}}
 .act{display:flex;align-items:center;gap:14px;padding:0 20px 6px;flex:none}
+.next-category{display:flex;align-items:baseline;gap:9px;flex:none;padding:0 20px 10px;color:#b9ae96;font-size:11px}
+.next-category span{color:var(--gold);font-size:9px;letter-spacing:.16em;text-transform:uppercase}
+.next-category strong{overflow:hidden;color:var(--gold-hi);font:italic 17px/1.2 var(--display);text-overflow:ellipsis;white-space:nowrap}
 .pick{flex:1;min-width:0;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn{flex:none;height:50px;padding:0 24px;border-radius:999px;background:linear-gradient(120deg,#b08a3e,#efd699 50%,#c9a45c);color:var(--ink);font-size:11.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;text-align:center;transition:transform .3s,opacity .3s,background .3s}
 .btn:active{transform:scale(.97)}
@@ -155,6 +158,8 @@ h1 .ln .penultimate{font-style:italic;background:linear-gradient(100deg,#8a6a2c 
   .cat-h{height:44px}
   .cat.on .cat-h{height:76px}
   .cat.on:not(:last-child){margin-bottom:18px}
+  .next-category{padding:0 14px 8px}
+  .next-category strong{font-size:16px}
 }
 @media(max-width:600px) and (max-height:740px){
   .stage{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -219,6 +224,7 @@ footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:cen
 .verify .eye{animation:none;margin:0 0 12px}
 .verify h2{font-family:var(--display);font-style:italic;font-weight:400;font-size:42px;line-height:1.05}
 .verify-copy{margin:12px 0 24px;color:#d9cfb8;font-size:14px}
+.coverage-warning{margin:12px 0;padding:11px 12px;border-left:3px solid var(--gold);background:rgba(201,164,92,.1);color:var(--gold-hi);font-size:13px}
 .verify label{display:block;margin:16px 0 7px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-hi)}
 .verify input[type=search],.verify input[type=text]{width:100%;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#19150e;color:var(--ivory);font:inherit}
 .verify input:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
@@ -258,6 +264,7 @@ footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:cen
     <p class="eye">Identity check</p>
     <h2 id="verifyTitle">Submit your ballot?</h2>
     <p class="verify-copy" id="identityPrivacy">Your ballot is final after submission. Your name and one-time code are checked separately from the anonymous ballot.</p>
+    <p class="coverage-warning" id="coverageWarning" role="status" hidden></p>
     <p class="modeline" id="identityAvailability" hidden></p>
     <label for="voterSearch">Search for your name</label>
     <input id="voterSearch" type="search" autocomplete="off" minlength="2" placeholder="Start typing your name">
@@ -266,7 +273,7 @@ footer{padding:36px 20px calc(48px + env(safe-area-inset-bottom));text-align:cen
     <input id="voterId" type="hidden">
     <label for="accessCode">One-time code</label>
     <input id="accessCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="Enter the code you received">
-    <label class="ack"><input id="finalAck" type="checkbox"> I understand I cannot edit or submit this ballot again.</label>
+    <label class="ack"><input id="finalAck" type="checkbox"> <span id="finalAckCopy">I understand I cannot edit or submit this ballot again.</span></label>
     <p class="verify-error" id="verifyError" role="alert"></p>
     <div class="verify-actions">
       <button class="btn secondary" id="cancelVerify" type="button">Back to review</button>

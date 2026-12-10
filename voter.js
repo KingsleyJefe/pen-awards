@@ -47,7 +47,7 @@ const soundToggleLabel = document.querySelector("#soundToggleLabel");
 const backgroundSound = document.querySelector("#backgroundSound");
 backgroundSound.loop = true;
 backgroundSound.preload = "none";
-backgroundSound.volume = 0.07;
+backgroundSound.volume = 0.15;
 let backgroundMusicEnabled = false;
 let soundLabelTimeout = 0;
 function startBackgroundSound() {
@@ -93,6 +93,7 @@ let preview = true;
 let votingStatus = "preview";
 let settingsSnapshot = null;
 let selection = Object.create(null);
+let selectedIsMakeup = false;
 let activeIndex = 0;
 let submitted = false;
 let submitting = false;
@@ -140,8 +141,11 @@ const cats = [];
 if (N > 6) track.classList.add("many-categories");
 track.style.setProperty("--n", N);
 function updateIdentityCopy() {
-  document.querySelector("#identityPrivacy").textContent =
-    preview
+  document.querySelector("#identityPrivacy").textContent = selectedIsMakeup
+    ? settingsSnapshot && settingsSnapshot.anonymous_voting === false
+      ? "This make-up code adds votes for categories not included in your earlier ballot. Your earlier choices remain counted. This ballot is not anonymous, so admins can view these choices with your name."
+      : "This make-up code adds votes for categories not included in your earlier ballot. Your earlier choices remain counted, and you may only submit categories listed with your code."
+    : preview
       ? "This ballot is a preview. Your choices are not saved, and name search and code verification are available when live voting opens."
       : settingsSnapshot && settingsSnapshot.anonymous_voting === false
       ? "This ballot is configured to store your name with your choices. Your submission is final and only admins can view identified ballots."
@@ -174,6 +178,7 @@ acc.innerHTML = CATEGORIES.map((category, index) =>
           '<span class="meta"><span class="yours">Your choice</span><span class="nm">' + esc(nominee.name) + '</span></span>' +
         '</button>'
       ).join("") + '</div>' +
+      (index < N - 1 ? '<p class="next-category"><span>Up next</span><strong>' + esc(CATEGORIES[index + 1].title) + '</strong></p>' : '') +
       '<div class="act"><p class="pick" data-pick></p><button class="btn" type="button" data-go></button></div>' +
     '</div>' +
   '</article>'
@@ -268,7 +273,7 @@ function paint() {
       : "Choose one nominee or skip";
     const button = element.querySelector("[data-go]");
     button.hidden = index === N - 1;
-    button.textContent = pick ? "Next category" : "Skip category";
+    button.textContent = "Next category";
   });
 
   document.querySelector("#trayCount").textContent = chosen + "/" + N + " selected";
@@ -343,6 +348,8 @@ const chosenName = document.querySelector("#chosenName");
 const codeInput = document.querySelector("#accessCode");
 const errorBox = document.querySelector("#verifyError");
 const submitButton = document.querySelector("#verifySubmit");
+const coverageWarning = document.querySelector("#coverageWarning");
+const finalAckCopy = document.querySelector("#finalAckCopy");
 function showVerificationError(message) {
   errorBox.textContent = message;
   playSound("error");
@@ -350,7 +357,24 @@ function showVerificationError(message) {
 let verificationClosing = false;
 let verificationCloseTimer = 0;
 
+function updateVerificationCopy() {
+  const chosen = Object.keys(selection).length;
+  const partial = chosen < N;
+  coverageWarning.hidden = selectedIsMakeup ? false : !partial;
+  coverageWarning.textContent = selectedIsMakeup
+    ? "Make-up ballot: choose any or all categories listed with your code. Categories you skip will not be counted, and your first ballot remains counted."
+    : partial
+      ? `You selected ${chosen} of ${N} categories. If you meant to vote in more, use “Back to review” to add them. You can still submit this partial ballot, but submission is final.`
+      : "";
+  finalAckCopy.textContent = selectedIsMakeup
+    ? "I understand this extra ballot is final, skipped categories are not recorded, and my first ballot remains counted."
+    : partial
+      ? `I understand I selected ${chosen} of ${N} categories and cannot change this ballot after submitting.`
+      : "I understand I cannot edit or submit this ballot again.";
+}
 function openVerification() {
+  updateVerificationCopy();
+  document.querySelector("#finalAck").checked = false;
   dialog.classList.remove("is-visible");
   dialog.showModal();
   requestAnimationFrame(() => dialog.classList.add("is-visible"));
@@ -378,8 +402,13 @@ function closeVerification(returnValue) {
 
 search.addEventListener("input", () => {
   clearTimeout(searchTimer);
+  selectedIsMakeup = false;
+  updateIdentityCopy();
+  updateVerificationCopy();
+  document.querySelector("#finalAck").checked = false;
   const q = search.value.trim();
   voterId.value = "";
+  codeInput.value = "";
   chosenName.textContent = "No name selected";
   results.replaceChildren();
   const sequence = ++searchSequence;
@@ -404,11 +433,17 @@ search.addEventListener("input", () => {
       const option = document.createElement("button");
       option.type = "button";
       option.setAttribute("role", "option");
-      option.textContent = match.display_name;
+      option.textContent = match.is_makeup
+        ? match.display_name + " · Make-up code (restricted categories)"
+        : match.display_name;
       option.addEventListener("click", () => {
         voterId.value = match.voter_id;
+        selectedIsMakeup = Boolean(match.is_makeup);
         search.value = match.display_name;
-        chosenName.textContent = "Selected · " + match.display_name;
+        chosenName.textContent = "Selected · " + match.display_name + (selectedIsMakeup ? " · Make-up code" : "");
+        updateIdentityCopy();
+        updateVerificationCopy();
+        document.querySelector("#finalAck").checked = false;
         results.replaceChildren();
         errorBox.textContent = "";
         codeInput.focus();

@@ -53,6 +53,8 @@
     .bar-track{height:7px;background:#eee8dc}.bar-fill{height:100%;background:linear-gradient(90deg,#9a7131,#d2b56d)}
     .audit{display:grid;gap:0}.audit-row{display:grid;grid-template-columns:155px 95px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #ece6db;font-size:12px}
     .audit-row time,.audit-row .muted{color:var(--mute)}.empty{padding:24px;text-align:center;color:var(--mute);font-size:13px}
+    .voter-results{display:grid;gap:5px;max-height:220px;overflow:auto;margin-top:7px}.voter-results button{width:100%;padding:10px 12px;border:1px solid var(--line);background:#fff;text-align:left;color:var(--ink)}.voter-results button:hover{border-color:var(--gold)}.voter-results small{display:block;color:var(--mute);font-size:11px}
+    .makeup-fieldset{min-width:0;margin:16px 0;padding:12px;border:1px solid var(--line)}.makeup-fieldset legend{padding:0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600}.makeup-category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:250px;overflow:auto}.makeup-category-option{display:flex;align-items:center;gap:8px;margin:0;padding:7px 8px;background:#f8f5ee;color:var(--ink);font-size:12px;letter-spacing:0;text-transform:none}.makeup-category-option input{width:17px;height:17px;flex:none;accent-color:var(--gold)}
     .warn{color:var(--red);font-size:12px}.success{color:var(--green);font-size:12px}
     @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr}}
     @media(max-width:700px),(max-height:500px) and (pointer:coarse){
@@ -76,6 +78,7 @@
       .page-intro{align-items:start;flex-direction:column;gap:12px;margin-bottom:18px}
       .page-intro h2{font-size:34px}
       .form-grid{grid-template-columns:1fr}
+      .makeup-category-list{grid-template-columns:1fr}
       .surface{padding:16px;margin-top:16px}
       .surface-head{align-items:flex-start;flex-wrap:wrap}
       .toolbar{align-items:stretch}
@@ -233,8 +236,31 @@
             <div class="surface">
               <h3>Voter list status</h3>
               <div class="metric"><span>Codes issued</span><strong id="codeIssued">—</strong></div>
-              <p class="hint">The system does not provide a second plaintext download. If a code is lost before use, remove that voter record through the Supabase dashboard and generate a replacement.</p>
+              <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">
+                <div class="metric"><span>Make-up codes issued</span><strong id="makeupCodesIssued">—</strong></div>
+                <div class="metric"><span>Make-up codes used</span><strong id="makeupCodesUsed">—</strong></div>
+              </div>
+              <p class="hint">Plaintext codes are shown only once. Keep each downloaded file secure; make-up codes are not retrievable or reissued.</p>
             </div>
+          </div>
+          <div class="surface">
+            <h3>Issue a make-up code</h3>
+            <div class="note">Use this when a voter reports that they submitted a partial ballot by mistake. Their existing choices stay counted. Select every category they already voted in; the new code will be rejected for those categories, and any added votes will affect the live totals. One unused make-up code can be replaced; a used code cannot. Anonymous ballots do not let us verify their report.</div>
+            <p class="hint" id="makeupAvailability" role="status">Make-up codes are available while voting is open.</p>
+            <form id="makeupForm">
+              <label for="makeupVoterSearch">Find a voter who has already submitted</label>
+              <input id="makeupVoterSearch" type="search" autocomplete="off" minlength="2" placeholder="Search by name" disabled>
+              <div class="voter-results" id="makeupVoterResults" role="listbox" aria-label="Submitted voters"></div>
+              <input id="makeupVoterId" type="hidden">
+              <p class="hint" id="makeupVoterChoice">No voter selected.</p>
+              <fieldset class="makeup-fieldset" id="makeupCategoryFieldset" disabled>
+                <legend>Categories already on their submitted ballot</legend>
+                <p class="hint">Ask the voter which categories they already submitted. The new code will only accept votes in the remaining categories.</p>
+                <div class="makeup-category-list" id="makeupCategoryOptions"></div>
+              </fieldset>
+              <div class="toolbar"><button class="btn gold" id="makeupSubmit" type="submit" disabled>Generate make-up code</button></div>
+              <div class="message" id="makeupMessage" role="status"></div>
+            </form>
           </div>
         </section>
 

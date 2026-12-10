@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const cfg=window.AWARDS_SUPABASE||{},db=cfg.url&&cfg.anonKey?createClient(cfg.url,cfg.anonKey):null;
 const $=(s,r=document)=>r.querySelector(s), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let session=null,election=null,stats=null,setId=null,xlsx=null,mammothLoad=null,draftDirty=false;
+let session=null,election=null,stats=null,setId=null,xlsx=null,mammothLoad=null,draftDirty=false;let makeupCategories=[],makeupSelectedVoter=null,makeupLookupTimer=0,makeupLookupSequence=0;
 const recoveryStorageKey="penultimate-admin-ballot-recovery-v1";
 let recoveryRecord=null,recoveryTimer=0;
 try{const stored=JSON.parse(localStorage.getItem(recoveryStorageKey)||"null");if(stored?.version===1&&Array.isArray(stored.rows)&&typeof stored.savedAt==="string")recoveryRecord=stored;}catch{}
@@ -24,13 +24,14 @@ function date(v){return v?new Intl.DateTimeFormat("en-NG",{timeZone:"Africa/Lago
 function local(v){return v?new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(v)).replace(" ","T"):"";}
 async function refresh(){if(!db||!session)return;const a=await db.from("election_settings").select("*").eq("singleton",true).single();if(!a.error)election=a.data;
  const r=await db.rpc("get_admin_statistics");if(!r.error)stats=r.data;
+ const ballot=await db.rpc("get_public_ballot");if(!ballot.error)makeupCategories=ballot.data?.categories||[];renderMakeupCategoryOptions();
  $("#syncState").textContent=a.error||r.error?"Supabase could not be reached. Check connection and project setup.":"Connected to Supabase.";
  if(election){$("#startsAt").value=local(election.starts_at);$("#endsAt").value=local(election.ends_at);$("#anonymous").checked=!!election.anonymous_voting;privacy();}
  if(stats)render(stats);await draftList();}
 function audit(rows,n){const a=(rows||[]).slice(0,n);return a.length?a.map(x=>'<div class="audit-row"><time>'+esc(date(x.happened_at))+'</time><span>'+esc(x.action)+'</span><span>'+esc(x.entity)+'</span></div>').join(""):'<div class="empty">No admin actions recorded yet.</div>';}
 function render(s){const b=Number(s.ballots||0),e=Number(s.eligible_voters||0),u=Number(s.used_codes||0),cats=s.categories||[],rate=e?Math.round(u*100/e)+"%":"—";
- [["mBallots",b],["rBallots",b],["mEligible",e],["rEligible",e],["rUsed",u],["mProgress",rate],["rProgress",rate],["mCategories",cats.length],["codeIssued",e]].forEach(([id,v])=>$("#"+id).textContent=typeof v==="number"?v.toLocaleString():v);
- badge(s.status);badge(s.status,"#votingStatus");$("#windowSummary").textContent="Starts "+date(s.starts_at)+" · Ends "+date(s.ends_at);$("#recentAudit").innerHTML=audit(s.audit,4);$("#auditLog").innerHTML=audit(s.audit,30);
+ [["mBallots",b],["rBallots",b],["mEligible",e],["rEligible",e],["rUsed",u],["mProgress",rate],["rProgress",rate],["mCategories",cats.length],["codeIssued",e],["makeupCodesIssued",Number(s.makeup_codes_issued||0)],["makeupCodesUsed",Number(s.makeup_codes_used||0)]].forEach(([id,v])=>$("#"+id).textContent=typeof v==="number"?v.toLocaleString():v);
+ badge(s.status);badge(s.status,"#votingStatus");$("#windowSummary").textContent="Starts "+date(s.starts_at)+" · Ends "+date(s.ends_at);$("#recentAudit").innerHTML=audit(s.audit,4);$("#auditLog").innerHTML=audit(s.audit,30);updateMakeupFormState();
  $("#resultCategories").innerHTML=cats.length?cats.map(c=>'<div class="surface"><div class="surface-head"><h3>'+esc(c.title)+'</h3><span class="hint">'+Number(c.total||0)+' votes</span></div>'+(c.nominees||[]).map(n=>'<div class="bar-row"><span>'+esc(n.name)+'</span><div class="bar-track"><div class="bar-fill" style="width:'+Math.max(0,Math.min(100,Number(n.percentage||0)))+'%"></div></div><span>'+Number(n.votes||0)+' · '+Number(n.percentage||0).toFixed(1)+'%</span></div>').join("")+'</div>').join(""):'<div class="surface empty">Publish an awards setup to see results.</div>';
  $("#activity").innerHTML=(s.activity||[]).length?s.activity.map(d=>'<div class="audit-row"><time>'+esc(d.day)+'</time><span>'+Number(d.count)+' ballots</span><span>Submitted that day</span></div>').join(""):'<div class="empty">No ballots submitted yet.</div>';
  const named=s.identified_ballots||[];$("#identifiedSurface").hidden=!!s.anonymous_voting||!named.length;$("#identifiedBallots").innerHTML=named.map(v=>'<div class="audit-row"><span>'+esc(v.name)+'</span><time>'+esc(v.submitted_day)+'</time><span>'+v.selections.map(x=>esc(x.category)+": "+esc(x.nominee)).join(" · ")+'</span></div>').join("");}
@@ -175,7 +176,46 @@ $("#loadDraft").addEventListener("click",async()=>{flushProgressSave();const id=
 $("#clearDraft").addEventListener("click",()=>{setPreviewVisible(false);setId=null;draftDirty=false;collapsedCategories.clear();$("#draftSelect").value="";$("#awardFile").value="";$("#setName").value="Class of 2026 ballot";clearRecovery("Progress cleared.");draw([]);msg("#awardMessage","");});
 $("#saveDraft").addEventListener("click",async()=>{try{const {data,error}=await db.rpc("save_award_draft",{p_set_id:setId,p_name:$("#setName").value.trim()||"Class of 2026 ballot",p_categories:grouped(rowsNow())});if(error)throw error;setId=data;draftDirty=false;clearRecovery("Draft saved to Supabase.");await draftList();$("#draftSelect").value=setId;$("#publishDraft").disabled=false;msg("#awardMessage","Draft saved. Review, then publish when ready.","success");}catch(e){msg("#awardMessage",e.message||"Could not save draft.");}});
 $("#publishDraft").addEventListener("click",async()=>{if(!setId||!confirm("Publish this ballot? It locks when voting is scheduled or the first ballot is submitted."))return;const {error}=await db.rpc("publish_award_set",{p_set_id:setId});if(error)msg("#awardMessage",error.message||"Could not publish.");else{setId=null;await refresh();msg("#awardMessage","Ballot published.","success");}});
-$("#rosterFile").addEventListener("change",async()=>{try{const rows=(await sheet($("#rosterFile").files[0])).map(norm).map(r=>({name:first(r,["name","display_name","student_name"]),label:first(r,["label","disambiguator","class","group"])})).filter(r=>r.name);
+function renderMakeupCategoryOptions(){
+ const target=$("#makeupCategoryOptions");if(!target)return;
+ target.innerHTML=makeupCategories.map(category=>'<label class="makeup-category-option"><input type="checkbox" value="'+esc(category.id)+'"><span>'+esc(category.title)+'</span></label>').join("");
+ updateMakeupFormState();
+}
+function updateMakeupFormState(){
+ const open=stats?.status==="open",selected=Boolean($("#makeupVoterId")?.value),checks=$("#makeupCategoryOptions")?[...$("#makeupCategoryOptions").querySelectorAll('input[type="checkbox"]:checked')]:[];
+ $("#makeupVoterSearch").disabled=!open;
+ $("#makeupCategoryFieldset").disabled=!open||!selected;
+ $("#makeupSubmit").disabled=!open||!selected||checks.length===0||checks.length>=makeupCategories.length;
+ $("#makeupAvailability").textContent=open?(makeupCategories.length?"Voting is open. Search for a voter who used their original code.":"The published ballot categories could not be loaded."):"Make-up codes are available only while voting is open.";
+}
+$("#makeupCategoryOptions").addEventListener("change",updateMakeupFormState);
+$("#makeupVoterSearch").addEventListener("input",()=>{
+ clearTimeout(makeupLookupTimer);const query=$("#makeupVoterSearch").value.trim(),sequence=++makeupLookupSequence;
+ makeupSelectedVoter=null;$("#makeupVoterId").value="";$("#makeupVoterChoice").textContent="No voter selected.";$("#makeupVoterResults").replaceChildren();$("#makeupCategoryOptions").querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=false);msg("#makeupMessage","");updateMakeupFormState();
+ if(query.length<2)return;
+ makeupLookupTimer=setTimeout(async()=>{
+  let data=null,error=null;try{({data,error}=await db.functions.invoke("lookup-makeup-voters",{body:{query}}));}catch(caught){error=caught;}
+  if(sequence!==makeupLookupSequence)return;
+  if(error){let message=data?.error||"";if(!message&&error?.context?.json)try{message=((await error.context.json())||{}).error||"";}catch{}msg("#makeupMessage",message||"Eligible voters could not be searched. Try again.");return;}
+  const matches=data?.matches||[];
+  matches.forEach(match=>{const option=document.createElement("button");option.type="button";option.setAttribute("role","option");option.append(document.createTextNode(match.display_name));const detail=document.createElement("small");detail.textContent=match.has_makeup_code?"Unused make-up code exists · a replacement invalidates it":"Original code used · make-up code not yet issued";option.append(detail);option.addEventListener("click",()=>{makeupSelectedVoter=match;$("#makeupVoterId").value=match.voter_id;$("#makeupVoterSearch").value=match.display_name;$("#makeupVoterChoice").textContent="Selected · "+match.display_name;$("#makeupVoterResults").replaceChildren();msg("#makeupMessage","");updateMakeupFormState();});$("#makeupVoterResults").append(option);});
+  if(!matches.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No submitted voter found. A make-up code that has already been used cannot be replaced.";$("#makeupVoterResults").append(empty);}
+ },220);
+});
+$("#makeupForm").addEventListener("submit",async event=>{
+ event.preventDefault();const excluded=[...$("#makeupCategoryOptions").querySelectorAll('input[type="checkbox"]:checked')].map(input=>input.value);
+ if(!makeupSelectedVoter||!excluded.length||excluded.length>=makeupCategories.length){msg("#makeupMessage","Select a submitted voter and the categories they already voted in.");return;}
+ const excludedTitles=makeupCategories.filter(category=>excluded.includes(category.id)).map(category=>category.title);
+ if(!confirm((makeupSelectedVoter.has_makeup_code?"Replace the unused make-up code for ":"Issue one make-up code to ")+makeupSelectedVoter.display_name+"? Their previous ballot will remain counted. The new code will not accept these categories: "+excludedTitles.join(", ")+". Any additional votes will change the live totals. Confirm that the voter reported these categories."))return;
+ const button=$("#makeupSubmit");button.disabled=true;msg("#makeupMessage","Generating a private make-up code…");
+ let data=null,error=null;try{({data,error}=await db.functions.invoke("generate-makeup-voter-codes",{body:{voters:[{parent_voter_id:makeupSelectedVoter.voter_id,display_name:makeupSelectedVoter.display_name,excluded_category_ids:excluded}]}}));}catch(caught){error=caught;}
+ if(error||!data?.codes?.length){let message=data?.error||"";if(!message&&error?.context?.json)try{message=((await error.context.json())||{}).error||"";}catch{}if(!message)message=error?.message||"Could not generate a make-up code.";msg("#makeupMessage",message);updateMakeupFormState();return;}
+ const csvRows=[["name","one_time_code","categories_available_to_vote_in"],...data.codes.map(code=>[code.name,code.code,(code.eligible_categories||[]).join("; ")])];
+ const csv=csvRows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),link=document.createElement("a");link.href=url;link.download="penultimate-awards-makeup-code.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $("#makeupVoterSearch").value="";$("#makeupVoterId").value="";$("#makeupVoterChoice").textContent="No voter selected.";$("#makeupCategoryOptions").querySelectorAll('input[type="checkbox"]').forEach(input=>input.checked=false);$("#makeupVoterResults").replaceChildren();makeupSelectedVoter=null;
+ msg("#makeupMessage","Make-up code generated. The file contains the only plaintext copy; privately give the voter the code and category list.","success");await refresh();
+});$("#rosterFile").addEventListener("change",async()=>{try{const rows=(await sheet($("#rosterFile").files[0])).map(norm).map(r=>({name:first(r,["name","display_name","student_name"]),label:first(r,["label","disambiguator","class","group"])})).filter(r=>r.name);
  const counts={};rows.forEach(r=>counts[r.name.toLowerCase()]=(counts[r.name.toLowerCase()]||0)+1);if(rows.some(r=>counts[r.name.toLowerCase()]>1&&!r.label))throw Error("Duplicate names need a unique label.");$("#rosterFile").dataset.rows=JSON.stringify(rows);msg("#voterMessage",rows.length+" names loaded. Generate and download codes.","success");}catch(e){$("#rosterFile").dataset.rows="";msg("#voterMessage",e.message||"Could not read class list.");}});
 $("#makeCodes").addEventListener("click",async()=>{
  let voters=[];try{voters=JSON.parse($("#rosterFile").dataset.rows||"[]");}catch{}
