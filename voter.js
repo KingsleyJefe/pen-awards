@@ -172,7 +172,7 @@ acc.innerHTML = CATEGORIES.map((category, index) =>
     '<div class="cat-b" id="body-' + index + '" role="group" aria-label="' + esc(category.title) + ' nominees">' +
       '<div class="rail">' + category.nominees.map((nominee, nomineeIndex) =>
         '<button class="card" type="button" data-n="' + esc(nominee.id) + '" style="--i:' + nomineeIndex + '" aria-pressed="false">' +
-          (nominee.photo ? '<img class="art ph" src="' + esc(nominee.photo) + '" alt="" loading="lazy">' : art(nominee.name) +
+          (nominee.photo ? '<img class="art ph" data-src="' + esc(nominee.photo) + '" alt="" width="600" height="750" loading="lazy" decoding="async">' : art(nominee.name) +
             '<span class="ini">' + esc(initials(nominee.name)) + '</span>') +
           '<span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span>' +
           '<span class="meta"><span class="yours">Your choice</span><span class="nm">' + esc(nominee.name) + '</span></span>' +
@@ -198,7 +198,9 @@ function measure() {
 function goto(index) {
   const behavior = reduce ? "auto" : "smooth";
   if (index < 0 || index >= N) return;
-  scrollTo({ top: trackTop + index * step + step * 0.6, behavior: behavior });
+  measure();
+  const targetTop = trackTop + index * step + step * 0.6;
+  scrollTo({ top: targetTop, behavior: behavior });
 }
 function canChoose() {
   return !submitted && !ballotChanged && (preview || votingStatus === "open");
@@ -338,6 +340,7 @@ function setActive(index) {
     element.classList.toggle("on", active);
     element.querySelector(".cat-h").setAttribute("aria-expanded", active ? "true" : "false");
     element.querySelector(".cat-b").inert = !active;
+    if(active)element.querySelectorAll("img[data-src]").forEach(img=>{img.src=img.dataset.src;img.removeAttribute("data-src");});
   });
   paint();
 }

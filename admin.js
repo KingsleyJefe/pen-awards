@@ -64,7 +64,7 @@ function renderBallotPreview(rows){
  const groups=new Map();
  rows.forEach(r=>{const title=String(r.category||"").trim();if(!title)return;const key=title.toLowerCase();if(!groups.has(key))groups.set(key,{title,nominees:[]});if(String(r.nominee||"").trim())groups.get(key).nominees.push({name:r.nominee.trim(),photo:previewPhoto(r.photo_url)});});
  const categories=[...groups.values()];
- $("#previewContent").innerHTML=categories.length?'<h3>The realm awaits your judgement. Choose wisely.</h3>'+categories.map(c=>'<section class="preview-category"><h4>'+esc(c.title)+'</h4>'+(c.nominees.length?'<div class="preview-rail">'+c.nominees.map(n=>'<article class="preview-card">'+(n.photo?'<img src="'+esc(n.photo)+'" alt="" loading="lazy">':'')+'<span class="preview-initials"'+(n.photo?' hidden':'')+'>'+esc(previewInitials(n.name))+'</span><span class="preview-nominee-name">'+esc(n.name)+'</span></article>').join("")+'</div>':'<div class="preview-empty">Add nominees to preview this category.</div>')+'</section>').join(""):'<div class="preview-empty">Add categories and nominees to see the ballot preview.</div>';
+ $("#previewContent").innerHTML=categories.length?'<h3>The realm awaits your judgement. Choose wisely.</h3>'+categories.map(c=>'<section class="preview-category"><h4>'+esc(c.title)+'</h4>'+(c.nominees.length?'<div class="preview-rail">'+c.nominees.map(n=>'<article class="preview-card">'+(n.photo?'<img src="'+esc(n.photo)+'" alt="" width="600" height="750" loading="lazy" decoding="async">':'')+'<span class="preview-initials"'+(n.photo?' hidden':'')+'>'+esc(previewInitials(n.name))+'</span><span class="preview-nominee-name">'+esc(n.name)+'</span></article>').join("")+'</div>':'<div class="preview-empty">Add nominees to preview this category.</div>')+'</section>').join(""):'<div class="preview-empty">Add categories and nominees to see the ballot preview.</div>';
  $("#previewContent").querySelectorAll(".preview-card img").forEach(img=>img.addEventListener("error",()=>{const fallback=img.parentElement.querySelector(".preview-initials");img.remove();if(fallback)fallback.hidden=false;},{once:true}));
 }
 function draw(rows){
@@ -164,10 +164,37 @@ $("#awardRows").addEventListener("dragstart",ev=>{const handle=ev.target.closest
 $("#awardRows").addEventListener("dragover",ev=>{if(!draggedCategoryKey)return;const targetRow=ev.target.closest(".category-group-row"),target=targetRow?.querySelector("[data-category-toggle]");$("#awardRows").querySelectorAll(".category-group-row").forEach(row=>row.classList.remove("drop-before","drop-after"));if(!target||target.dataset.categoryToggle===draggedCategoryKey)return;ev.preventDefault();if(ev.dataTransfer)ev.dataTransfer.dropEffect="move";const rect=targetRow.getBoundingClientRect();targetRow.classList.add(ev.clientY>rect.top+rect.height/2?"drop-after":"drop-before");});
 $("#awardRows").addEventListener("drop",ev=>{if(!draggedCategoryKey)return;ev.preventDefault();const source=draggedCategoryKey,targetRow=ev.target.closest(".category-group-row"),target=targetRow?.querySelector("[data-category-toggle]");if(target&&target.dataset.categoryToggle!==source){const rect=targetRow.getBoundingClientRect();moveCategoryRelative(source,target.dataset.categoryToggle,ev.clientY>rect.top+rect.height/2);}clearCategoryDragState();});
 $("#awardRows").addEventListener("dragend",clearCategoryDragState);
-$("#awardRows").addEventListener("change",async ev=>{const input=ev.target.closest("[data-up]");if(!input||!input.files[0])return;const file=input.files[0];if(!file.type.startsWith("image/")||file.size>8*1024*1024){msg("#awardMessage","Choose an image under 8 MB.");return;}
- const path=crypto.randomUUID()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"-");msg("#awardMessage","Uploading photo…");const {error}=await db.storage.from("awards-photos").upload(path,file,{contentType:file.type,cacheControl:"3600"});
- if(error){msg("#awardMessage","Upload failed. Check Supabase storage setup.");return;}input.closest("tr").querySelector('[data-f="photo_url"]').value=db.storage.from("awards-photos").getPublicUrl(path).data.publicUrl;markDraftDirty();msg("#awardMessage","Photo uploaded. Save the draft to keep it.","success");});
-function grouped(rows){const map=new Map();rows.forEach(r=>{if(!r.category||!r.nominee)throw Error("Every row needs category and nominee names.");const k=r.category.toLowerCase();if(!map.has(k))map.set(k,{title:r.category,description:r.category_description||"",nominees:[]});map.get(k).nominees.push({name:r.nominee,description:r.nominee_description||"",photo_url:r.photo_url||""});});
+async function canvasBlob(canvas,quality){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?.type==="image/webp"?resolve(blob):reject(Error("This browser cannot encode WebP images.")),"image/webp",quality));}
+async function compressNomineeImage(file){
+ let bitmap;
+ try{bitmap=await createImageBitmap(file);}catch{throw Error("Could not read this image. Try another image file.");}
+ const baseWidth=Math.min(600,bitmap.width),baseHeight=Math.max(1,Math.round(bitmap.height*(baseWidth/bitmap.width))),canvas=document.createElement("canvas"),context=canvas.getContext("2d");
+ if(!context){bitmap.close?.();throw Error("Image compression is unavailable in this browser.");}
+ let best=null;
+ for(const scale of [1,.85,.7,.55]){
+  canvas.width=Math.max(1,Math.round(baseWidth*scale));canvas.height=Math.max(1,Math.round(baseHeight*scale));
+  context.clearRect(0,0,canvas.width,canvas.height);context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  for(const quality of [.82,.74,.66,.58]){const blob=await canvasBlob(canvas,quality);if(!best||blob.size<best.size)best=blob;if(blob.size<=100*1024){bitmap.close?.();return new File([blob],file.name.replace(/\.[^.]+$/,"")+".webp",{type:"image/webp",lastModified:Date.now()});}}
+ }
+ bitmap.close?.();
+ if(!best||best.size>2*1024*1024)throw Error("The compressed image is still over 2 MB. Choose a smaller image.");
+ return new File([best],file.name.replace(/\.[^.]+$/,"")+".webp",{type:"image/webp",lastModified:Date.now()});
+}
+$("#awardRows").addEventListener("change",async ev=>{
+ const input=ev.target.closest("[data-up]");if(!input||!input.files[0])return;
+ const file=input.files[0];if(!file.type.startsWith("image/")){msg("#awardMessage","Choose a valid image file.");input.value="";return;}
+ if(file.size>2*1024*1024)msg("#awardMessage","Large original image; compressing before upload…");else msg("#awardMessage","Compressing image…");
+ try{
+  const compressed=await compressNomineeImage(file);
+  if(compressed.size>2*1024*1024)throw Error("The compressed image is over 2 MB. Choose a smaller image.");
+  const path=crypto.randomUUID()+".webp";msg("#awardMessage","Uploading WebP ("+(compressed.size/1024).toFixed(0)+" KB)…");
+  const {error}=await db.storage.from("awards-photos").upload(path,compressed,{contentType:"image/webp",cacheControl:"31536000"});
+  if(error)throw Error("Upload failed. Check Supabase storage setup.");
+  input.closest("tr").querySelector('[data-f="photo_url"]').value=db.storage.from("awards-photos").getPublicUrl(path).data.publicUrl;
+  markDraftDirty();msg("#awardMessage","Photo compressed to WebP and uploaded ("+(compressed.size/1024).toFixed(0)+" KB). Save the draft to keep it.","success");
+ }catch(error){msg("#awardMessage",error.message||"Image compression or upload failed.");}
+ input.value="";
+});function grouped(rows){const map=new Map();rows.forEach(r=>{if(!r.category||!r.nominee)throw Error("Every row needs category and nominee names.");const k=r.category.toLowerCase();if(!map.has(k))map.set(k,{title:r.category,description:r.category_description||"",nominees:[]});map.get(k).nominees.push({name:r.nominee,description:r.nominee_description||"",photo_url:r.photo_url||""});});
  const cats=[...map.values()];if(!cats.length||cats.some(c=>c.nominees.length<2))throw Error("Every category needs at least two nominees.");return cats;}
 async function draftList(){const {data}=await db.from("award_sets").select("id,name,updated_at").eq("status","draft").order("updated_at",{ascending:false});const s=$("#draftSelect"),old=s.value;s.innerHTML='<option value="">New draft</option>'+(data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+" · "+esc(date(x.updated_at))+"</option>").join("");if(old&&[...s.options].some(x=>x.value===old))s.value=old;}
 $("#loadDraft").addEventListener("click",async()=>{flushProgressSave();const id=$("#draftSelect").value;if(!id){setPreviewVisible(false);setId=null;draftDirty=false;collapsedCategories.clear();draw([]);return;}const {data:s}=await db.from("award_sets").select("id,name,status").eq("id",id).single();if(!s||s.status!=="draft"){msg("#awardMessage","Draft not found.");return;}

@@ -95,3 +95,16 @@ Every eligible code can submit once. The selected categories and nominees are va
 - If voting has begun, do not replace the class list. For a lost code, handle the replacement deliberately in Supabase and preserve the existing voter record's eligibility state.
 - The first administrator must be provisioned manually in Supabase. Do not add a public admin sign-up route.
 - Keep database backups enabled for the duration of voting.
+## Optimize nominee photos
+
+The admin photo uploader converts images in the browser to WebP, limits the width to 600 px, aims for files under 100 KB, and uploads with a one-year cache policy. It warns when the source file is over 2 MB and rejects a compressed output over 2 MB.
+
+To review and optimize images already in the `awards-photos` bucket:
+
+1. Copy `.env.example` to `.env` and add `SUPABASE_URL` plus `SUPABASE_SERVICE_ROLE_KEY`. Keep `.env` local; Git ignores it.
+2. Install project dependencies with `npm install`.
+3. Run `node scripts/optimize-nominee-images.mjs` for a dry run. It downloads each source image to calculate the WebP size, prints the planned object path and matching nominee rows, and makes no remote changes.
+4. Voting locks nominee edits after scheduling or the first submission. Apply `supabase/migrations/202612110001_allow_live_nominee_photo_refresh.sql` in the Supabase SQL editor first; it permits changes to `photo_url` only when every other nominee field stays identical.
+5. After reviewing the dry-run totals, run `node scripts/optimize-nominee-images.mjs --apply` to upload new WebP objects and update `award_nominees.photo_url`. The original objects remain in Storage.
+
+The database update matches nominee IDs and checks that each `photo_url` still points to the source image before replacing it. Review the dry-run output before using `--apply`.
