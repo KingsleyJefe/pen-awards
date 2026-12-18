@@ -8,7 +8,7 @@
 <body>
   <main class="shell narrow">
     <div class="brand">Penultimate Awards · Live</div>
-    <header class="hero"><div class="eyebrow">A room-wide vote</div><h1>Join the awards.</h1><p>Enter the PIN on the event screen, choose a nickname, and nominate or vote when the host opens each round.</p></header>
+    <header class="hero"><div class="eyebrow">A room-wide vote</div><h1>Join the awards.</h1><p>Enter the PIN on the event screen, choose a nickname, and nominate or vote while each event phase is open.</p></header>
     <p id="connection" class="connection" data-online="false">Connecting…</p>
     <section class="panel" id="joinPanel">
       <form id="joinForm" class="stack">
@@ -27,15 +27,15 @@
           <button class="btn" type="submit">Send nomination</button><p class="message" id="nominationMessage" role="status"></p>
         </form>
       </div>
-      <div id="waitingPane" hidden><p class="hint" id="waitingMessage">Wait for the host to start a category vote.</p></div>
+      <div id="waitingPane" hidden><p class="hint" id="waitingMessage">Wait for the host to open voting across all categories.</p></div>
       <div id="votingPane" hidden>
-        <div class="eyebrow">Vote now · <span id="secondsRemaining">--</span>s left</div>
-        <h2 id="activeCategory" class="winner"></h2>
-        <div class="nominee-grid" id="voteChoices"></div>
-        <button class="btn" id="castLiveVote" type="button" disabled>Choose a nominee</button>
+        <div class="eyebrow">Voting closes in <span id="secondsRemaining">--</span>s</div>
+        <p class="hint">Choose one nominee in any categories you like. You can skip categories.</p>
+        <div class="stack" id="voteChoices"></div>
+        <button class="btn" id="castLiveVote" type="button" disabled>Choose at least one nominee</button>
         <p class="message" id="voteMessage" role="status"></p>
       </div>
-      <div id="resultsPane" hidden><p class="hint">This category is closed. Watch the main screen for results and the next round.</p><h2 id="resultsCategory" class="winner"></h2></div>
+      <div id="resultsPane" hidden><p class="hint">Event voting is closed. Watch the main screen for the full results.</p></div>
       <div id="finishedPane" hidden><h2 class="winner">The live event has ended.</h2><p class="hint">Thanks for taking part.</p></div>
     </section>
   </main>

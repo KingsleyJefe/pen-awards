@@ -8,7 +8,7 @@ let pin = "";
 let nickname = "";
 let participantToken = "";
 let snapshot = null;
-let selectedNomineeId = "";
+let selectedNominees = {};
 let socket = null;
 let reconnectTimer = null;
 let countdownTimer = null;
@@ -51,34 +51,42 @@ function populateCategories() {
   if ([...select.options].some(option => option.value === current && !option.disabled)) select.value = current;
 }
 function renderChoices() {
-  const nominees = snapshot.nomineesByCategory?.[snapshot.activeCategoryId] || [];
-  if (selectedNomineeId && !nominees.some(nominee => nominee.id === selectedNomineeId)) selectedNomineeId = "";
-  const alreadyVoted = localActions.voted.includes(snapshot.activeCategoryId);
-  $("#activeCategory").textContent = snapshot.categories.find(category => category.id === snapshot.activeCategoryId)?.title || "Live vote";
-  $("#voteChoices").innerHTML = nominees.map(nominee => `<button type="button" class="nominee-tile" data-choice="${escapeHTML(nominee.id)}" aria-pressed="${selectedNomineeId === nominee.id}"><strong>${escapeHTML(nominee.name)}</strong><span>${selectedNomineeId === nominee.id ? "Selected" : "Tap to choose"}</span></button>`).join("");
+  if (!snapshot) return;
+  const voteCategories = snapshot.categories.filter(category => (snapshot.nomineesByCategory?.[category.id] || []).length > 0);
+  $("#voteChoices").innerHTML = voteCategories.map(category => {
+    const nominees = snapshot.nomineesByCategory[category.id] || [];
+    const alreadyVoted = localActions.voted.includes(category.id);
+    if (alreadyVoted) delete selectedNominees[category.id];
+    if (selectedNominees[category.id] && !nominees.some(nominee => nominee.id === selectedNominees[category.id])) delete selectedNominees[category.id];
+    const nomineeButtons = nominees.map(nominee => {
+      const selected = selectedNominees[category.id] === nominee.id;
+      return `<button type="button" class="nominee-tile" data-category="${escapeHTML(category.id)}" data-choice="${escapeHTML(nominee.id)}" aria-pressed="${selected}" ${alreadyVoted ? "disabled" : ""}><strong>${escapeHTML(nominee.name)}</strong><span>${alreadyVoted ? "Vote recorded" : selected ? "Selected" : "Tap to choose"}</span></button>`;
+    }).join("");
+    return `<section class="category-card live-vote-category"><h3>${escapeHTML(category.title)}${alreadyVoted ? " · recorded" : ""}</h3><div class="nominee-grid">${nomineeButtons}</div></section>`;
+  }).join("") || '<p class="hint">There are no approved nominees to vote for yet.</p>';
   $("#voteChoices").querySelectorAll("[data-choice]").forEach(button => button.addEventListener("click", () => {
-    if (alreadyVoted) return;
-    selectedNomineeId = button.dataset.choice;
+    const categoryId = button.dataset.category;
+    if (localActions.voted.includes(categoryId)) return;
+    selectedNominees[categoryId] = button.dataset.choice;
     renderChoices();
-    $("#castLiveVote").disabled = false;
-    $("#castLiveVote").textContent = "Cast my vote";
   }));
-  $("#castLiveVote").disabled = alreadyVoted || !selectedNomineeId;
-  $("#castLiveVote").textContent = alreadyVoted ? "Vote recorded" : "Choose a nominee";
-  if (alreadyVoted) setMessage("#voteMessage", "Your vote for this category is recorded.", "success");
+  const count = Object.keys(selectedNominees).filter(categoryId => !localActions.voted.includes(categoryId)).length;
+  $("#castLiveVote").disabled = count === 0;
+  $("#castLiveVote").textContent = count ? `Cast ${count} ${count === 1 ? "vote" : "votes"}` : "Choose at least one nominee";
 }
 function render(nextSnapshot) {
-  const previousCategoryId = snapshot?.activeCategoryId;
+  const leavingVoting = snapshot?.phase === "voting" && nextSnapshot.phase !== "voting";
+  const enteringVoting = snapshot?.phase !== "voting" && nextSnapshot.phase === "voting";
   snapshot = nextSnapshot;
-  if (previousCategoryId && previousCategoryId !== snapshot.activeCategoryId) {
-    selectedNomineeId = "";
+  if (leavingVoting || enteringVoting) {
+    selectedNominees = {};
     setMessage("#voteMessage", "");
   }
   $("#joinPanel").hidden = true;
   $("#eventPanel").hidden = false;
   $("#eventTitle").textContent = snapshot.title;
   $("#greeting").textContent = `Welcome, ${nickname}`;
-  const labels = { nominations: "Nominations open", ready: "Get ready", voting: "Voting live", results: "Round closed", finished: "Event ended" };
+  const labels = { nominations: "Nominations open", ready: "Get ready", voting: "Voting live", results: "Voting closed", finished: "Event ended" };
   const badge = $("#phaseBadge");
   badge.dataset.phase = snapshot.phase;
   badge.textContent = labels[snapshot.phase] || "Live";
@@ -88,11 +96,7 @@ function render(nextSnapshot) {
   $("#resultsPane").hidden = snapshot.phase !== "results";
   $("#finishedPane").hidden = snapshot.phase !== "finished";
   populateCategories();
-  if (snapshot.phase === "ready") $("#waitingMessage").textContent = "Nominations are closed. Watch the main screen; the host will start each category vote.";
-  if (snapshot.phase === "results") {
-    $("#resultsCategory").textContent = snapshot.categories.find(category => category.id === snapshot.activeCategoryId)?.title || "Category results";
-    $("#waitingMessage").textContent = "The host is preparing the next category.";
-  }
+  if (snapshot.phase === "ready") $("#waitingMessage").textContent = "Nominations are closed. The host will open voting across all categories.";
   if (snapshot.phase === "voting") renderChoices();
   setConnection(true, "Connected to the live room");
   clearInterval(countdownTimer);
@@ -101,6 +105,14 @@ function render(nextSnapshot) {
     update();
     countdownTimer = setInterval(update, 250);
   }
+}
+async function refreshParticipantState() {
+  const state = await request(`/api/sessions/${pin}/participant-state`, { token: participantToken });
+  localActions = {
+    nominated: [...new Set(state.nominatedCategoryIds || [])],
+    voted: [...new Set(state.votedCategoryIds || [])]
+  };
+  saveLocal();
 }
 function connectStream() {
   clearTimeout(reconnectTimer);
@@ -139,7 +151,7 @@ $("#joinForm").addEventListener("submit", async event => {
     nickname = joined.nickname;
     participantToken = joined.participantToken;
     localActions = saved?.localActions || { nominated: [], voted: [] };
-    saveLocal();
+    await refreshParticipantState();
     const room = await request(`/api/sessions/${pin}/snapshot`);
     render(room);
     connectStream();
@@ -171,20 +183,26 @@ $("#nominationForm").addEventListener("submit", async event => {
 });
 
 $("#castLiveVote").addEventListener("click", async () => {
-  if (!selectedNomineeId || !snapshot?.activeCategoryId) return;
-  const votedCategoryId = snapshot.activeCategoryId;
-  const nomineeId = selectedNomineeId;
+  const votes = Object.entries(selectedNominees)
+    .filter(([categoryId]) => !localActions.voted.includes(categoryId))
+    .map(([categoryId, nomineeId]) => ({ categoryId, nomineeId }));
+  if (!votes.length) return;
   $("#castLiveVote").disabled = true;
-  setMessage("#voteMessage", "Recording your vote…");
+  setMessage("#voteMessage", "Recording your votes…");
   try {
-    await request(`/api/sessions/${pin}/vote`, { method: "POST", token: participantToken, body: { nomineeId } });
-    if (!localActions.voted.includes(votedCategoryId)) localActions.voted.push(votedCategoryId);
+    const result = await request(`/api/sessions/${pin}/vote`, { method: "POST", token: participantToken, body: { votes } });
+    localActions.voted = [...new Set([...localActions.voted, ...(result.votedCategoryIds || votes.map(vote => vote.categoryId))])];
+    for (const vote of votes) delete selectedNominees[vote.categoryId];
     saveLocal();
-    setMessage("#voteMessage", "Your vote is in. Watch the main screen for the next update.", "success");
     renderChoices();
+    setMessage("#voteMessage", `Your votes in ${votes.length} ${votes.length === 1 ? "category were" : "categories were"} recorded. You can still vote in other categories before time runs out.`, "success");
   } catch (error) {
     setMessage("#voteMessage", error.message, "error");
-    $("#castLiveVote").disabled = false;
+    try {
+      await refreshParticipantState();
+      renderChoices();
+    } catch {}
+    $("#castLiveVote").disabled = Object.keys(selectedNominees).length === 0;
   }
 });
 

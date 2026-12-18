@@ -6,12 +6,20 @@ The published awards ballot remains on its existing Supabase backend. The curren
 
 ## Host flow
 
-1. The host opens `/live-event/host.html` and enters the Cloudflare host password.
-2. The host sets the event title, categories, vote duration per category, and how often the display publishes interim results.
+1. On the production site, open `https://your-site.vercel.app/live-event/host.html` and enter the Cloudflare host password.
+2. The host sets the event title, categories, one event-wide voting duration, and how often the display publishes interim results.
 3. The room opens in nomination mode. Participants enter its PIN and a nickname at `/live-event/`.
 4. Each participant may suggest one nominee per category. Duplicate suggestions are grouped; the host approves or rejects every pending item before closing nominations.
-5. The host opens one category vote at a time. Phone votes are accepted immediately and each participant can vote once per category. The projection updates its aggregate tally at the configured interval; the round closes automatically when its timer ends, or the host can close it early.
-6. The host ends the room to show final results and download full-tally or winners-only CSV files.
+5. The host opens one timed voting window for the whole event. On their phones, participants can choose one nominee in any number of categories, then submit those selections; they may skip categories or submit more selections before the timer ends. Each participant can vote once per category. The projection updates aggregate tallies for every category at the configured interval; the event window closes automatically when its timer ends, or the host can close it early.
+6. After voting closes, the host ends the room to show final results and download full-tally or winners-only CSV files.
+
+## Show the live event
+
+1. Deploy the site to Vercel and the live Worker to Cloudflare.
+2. On the laptop connected to the projector or event display, open `https://your-site.vercel.app/live-event/host.html`.
+3. Enter the host password and create the event.
+4. In the room panel, select **Open main display**. The link already includes the room PIN; open it in the browser connected to the large screen and press **F11** for fullscreen.
+5. Participants can scan the QR code or open the participant link. The QR is generated from a local script and does not rely on a third-party CDN.
 
 Nomination and vote writes are validated in the Durable Object. The public projection shows approved nominations and aggregate tallies. It never displays participant names or individual vote records.
 
@@ -45,7 +53,7 @@ The static pages need to be served by a local web server as well. Temporarily se
 
 ## Timing and access notes
 
-- Voting time is set per category and can be 15–900 seconds. The results display interval can be 5, 10, 15, 30, or 60 seconds. The Worker publishes a fresh aggregate at each scheduled interval and immediately when a round closes. These intervals use Cloudflare Durable Object alarms, so treat them as a timed cadence rather than a hard real-time guarantee.
+- The event-wide voting time can be 15–900 seconds. The results display interval can be 5, 10, 15, 30, or 60 seconds. The Worker publishes fresh aggregates for all categories at each scheduled interval and immediately when event voting closes. These intervals use Cloudflare Durable Object alarms, so treat them as a timed cadence rather than a hard real-time guarantee.
 - Votes are written as they arrive. Only the projection's published aggregate snapshot waits for the next interval. The final snapshot publishes when the timer ends or the host closes the round.
 - Room PIN plus nickname is a convenient event check-in, not proof of a participant's identity. A person can use multiple devices and different nicknames. The unique nickname and per-category vote constraint prevent repeat votes under the same participant account. Use the existing individual-code ballot for a formal, identity-checked result.
 - Cloudflare's free plan has daily request, compute, and storage limits. The event screens show service connection errors if the Worker is unreachable; run a rehearsal with the expected audience size before the event. Review current limits on Cloudflare's [Durable Objects pricing page](https://developers.cloudflare.com/durable-objects/platform/pricing/).

@@ -47,11 +47,18 @@ function showHost() {
   $("#joinLink").textContent = joinUrl.href;
   $("#displayLink").href = displayUrl.href;
   $("#displayLink").textContent = displayUrl.href;
-  if (window.QRCode?.toCanvas) window.QRCode.toCanvas($("#joinQr"), joinUrl.href, { width: 152, margin: 1, color: { dark: "#10100e", light: "#ffffff" } }).catch(() => {});
+  const qrMessage = $("#qrMessage");
+  qrMessage.textContent = "";
+  if (!window.QRCode?.toCanvas) {
+    qrMessage.textContent = "QR unavailable. Open or share the participant link beside this code.";
+  } else {
+    window.QRCode.toCanvas($("#joinQr"), joinUrl.href, { width: 180, margin: 1, color: { dark: "#10100e", light: "#ffffff" } })
+      .catch(() => { qrMessage.textContent = "QR could not be drawn. Open or share the participant link beside this code."; });
+  }
 }
 
 function setPhase(phase) {
-  const labels = { nominations: "Nominations open", ready: "Ready to vote", voting: "Voting live", results: "Category results", finished: "Event ended" };
+  const labels = { nominations: "Nominations open", ready: "Ready to vote", voting: "Voting live", results: "Event results", finished: "Event ended" };
   const badge = $("#phaseBadge");
   badge.dataset.phase = phase || "nominations";
   badge.textContent = labels[phase] || "Waiting";
@@ -68,47 +75,38 @@ function renderQueue(snapshot) {
 }
 
 function renderControls(snapshot) {
-  const categoryMap = new Map(snapshot.categories.map(category => [category.id, category.title]));
-  const completed = new Set(snapshot.completedCategoryIds || []);
-  const select = $("#voteCategory");
-  const currentValue = select.value;
-  select.innerHTML = snapshot.categories.map(category => {
-    const categoryDone = completed.has(category.id);
-    const nomineeCount = (snapshot.nomineesByCategory[category.id] || []).length;
-    return `<option value="${escapeHTML(category.id)}" ${categoryDone ? "disabled" : ""}>${escapeHTML(category.title)} · ${nomineeCount} approved${categoryDone ? " · complete" : ""}</option>`;
-  }).join("");
-  if ([...select.options].some(option => option.value === currentValue && !option.disabled)) select.value = currentValue;
-  else select.value = [...select.options].find(option => !option.disabled)?.value || "";
   const phase = snapshot.phase;
+  const approvedCategories = snapshot.categories.filter(category => (snapshot.nomineesByCategory[category.id] || []).length > 0);
+  const queueNeedsReview = (snapshot.pending || []).length > 0;
   $("#queuePanel").hidden = phase !== "nominations";
   $("#voteControls").hidden = phase === "nominations" || phase === "finished";
   $("#closeNominations").hidden = phase !== "nominations";
-  const queueNeedsReview = (snapshot.pending || []).length > 0;
   $("#closeNominations").disabled = queueNeedsReview;
-  $("#startVote").hidden = phase === "voting";
+  $("#startVote").hidden = phase !== "ready";
   $("#closeVote").hidden = phase !== "voting";
   $("#finishEvent").hidden = phase === "finished";
   $("#downloadFull").hidden = phase !== "finished";
   $("#downloadWinners").hidden = phase !== "finished";
-  $("#startVote").disabled = !select.value || completed.has(select.value) || !(snapshot.nomineesByCategory[select.value] || []).length || phase === "voting";
-  const remaining = snapshot.categories.some(category => !completed.has(category.id) && (snapshot.nomineesByCategory[category.id] || []).length > 0);
+  $("#startVote").disabled = approvedCategories.length === 0 || phase !== "ready";
+
   if (phase === "voting") {
-    const title = categoryMap.get(snapshot.activeCategoryId) || "Current category";
     setMessage("#nominationStatus", "");
-    setMessage("#hostMessage", `${title} is open. Results publish every ${snapshot.updateSeconds} seconds; votes are stored as they arrive.`, "success");
+    setMessage("#hostMessage", `Voting is open across ${approvedCategories.length} ${approvedCategories.length === 1 ? "category" : "categories"}. Results publish every ${snapshot.updateSeconds} seconds.`, "success");
   } else if (phase === "results") {
     setMessage("#nominationStatus", "");
-    setMessage("#hostMessage", remaining ? "Category vote closed. Start another category or end the event." : "All categories are complete. End the event to publish final results.", "success");
+    setMessage("#hostMessage", "The event voting window is closed. End the event to publish final results.", "success");
   } else if (phase === "nominations" && queueNeedsReview) {
     setMessage("#nominationStatus", "Approve or reject every pending nomination before closing nominations.");
   } else if (phase === "nominations") {
     setMessage("#nominationStatus", "Nominations are open. Review suggestions, then close nominations to prepare voting.");
+  } else if (phase === "ready") {
+    setMessage("#nominationStatus", "");
+    setMessage("#hostMessage", approvedCategories.length ? `All ${approvedCategories.length} categories are ready. Open one timed voting window when the room is ready.` : "Approve at least one nominee before opening event voting.");
   } else {
     setMessage("#nominationStatus", "");
-    setMessage("#hostMessage", remaining ? "Choose a category with approved nominees to start its timed vote." : "All categories are complete or have no approved nominees. End the event to publish final results.");
+    setMessage("#hostMessage", "The live event has ended.");
   }
 }
-
 function render(snapshot) {
   latest = snapshot;
   $("#participantCount").textContent = Number(snapshot.participantCount || 0).toLocaleString();
@@ -225,8 +223,7 @@ $("#createForm").addEventListener("submit", async event => {
 });
 
 $("#closeNominations").addEventListener("click", () => hostAction("close-nominations"));
-$("#startVote").addEventListener("click", () => hostAction("start-voting", { categoryId: $("#voteCategory").value }));
-$("#voteCategory").addEventListener("change", () => { if (latest) renderControls(latest); });
+$("#startVote").addEventListener("click", () => hostAction("start-voting"));
 $("#closeVote").addEventListener("click", () => hostAction("close-voting"));
 $("#finishEvent").addEventListener("click", () => {
   if (confirm("End this live event and show the complete results?")) hostAction("finish");

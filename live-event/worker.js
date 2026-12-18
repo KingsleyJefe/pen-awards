@@ -121,7 +121,7 @@ export default {
       }
       if (action === "vote" && request.method === "POST") {
         const body = await jsonBody(request);
-        const result = await room.vote(bearer(request), body?.nomineeId);
+        const result = await room.vote(bearer(request), body);
         return respond(request, env, result, result.ok ? 200 : result.status || 400);
       }
       if (action === "participant-state" && request.method === "GET") {
@@ -295,7 +295,7 @@ export class LiveRoom extends DurableObject {
     return { ok: true, message: existing ? "Your support was added to that nomination." : "Nomination sent to the host for review." };
   }
 
-  async vote(participantToken, nomineeId) {
+  async vote(participantToken, input) {
     const participant = await this.verifyParticipant(participantToken);
     if (!participant) return fail("Join the event again to continue.", 401);
     const room = this.state();
@@ -303,13 +303,35 @@ export class LiveRoom extends DurableObject {
     this.closeIfExpired(room);
     const fresh = this.state();
     if (fresh.phase !== "voting") return fail("Voting is not open right now.", 409);
-    const nominee = this.sql.exec("SELECT id FROM nominations WHERE id = ? AND category_id = ? AND status = 'approved'", nomineeId, fresh.active_category_id).toArray()[0];
-    if (!nominee) return fail("Choose one of the approved nominees for this category.");
-    if (this.sql.exec("SELECT participant_id FROM votes WHERE category_id = ? AND participant_id = ?", fresh.active_category_id, participant.id).toArray().length) {
-      return fail("Your vote for this category has already been recorded.", 409);
+
+    let selections = Array.isArray(input?.votes) ? input.votes : Array.isArray(input) ? input : [];
+    if (!selections.length && input?.nomineeId) selections = [{ categoryId: input.categoryId || "", nomineeId: input.nomineeId }];
+    if (!selections.length) return fail("Choose at least one nominee.");
+    if (selections.length > this.categories(fresh).length) return fail("Choose no more than one nominee per category.");
+
+    const chosenCategories = new Set();
+    const validated = [];
+    for (const selection of selections) {
+      const nomineeId = String(selection?.nomineeId || "");
+      let categoryId = String(selection?.categoryId || "");
+      if (!categoryId && nomineeId) {
+        categoryId = this.sql.exec("SELECT category_id FROM nominations WHERE id = ? AND status = 'approved'", nomineeId).toArray()[0]?.category_id || "";
+      }
+      const nominee = this.sql.exec("SELECT id,category_id FROM nominations WHERE id = ? AND category_id = ? AND status = 'approved'", nomineeId, categoryId).toArray()[0];
+      if (!nominee) return fail("Choose an approved nominee from the matching category.");
+      if (chosenCategories.has(categoryId)) return fail("Choose only one nominee in each category.");
+      chosenCategories.add(categoryId);
+      if (this.sql.exec("SELECT participant_id FROM votes WHERE category_id = ? AND participant_id = ?", categoryId, participant.id).toArray().length) {
+        return fail("A vote in one of those categories has already been recorded.", 409);
+      }
+      validated.push({ categoryId, nomineeId });
     }
-    this.sql.exec("INSERT INTO votes (category_id,nominee_id,participant_id,cast_at) VALUES (?,?,?,?)", fresh.active_category_id, nomineeId, participant.id, Date.now());
-    return { ok: true, message: "Vote received." };
+
+    const castAt = Date.now();
+    for (const selection of validated) {
+      this.sql.exec("INSERT INTO votes (category_id,nominee_id,participant_id,cast_at) VALUES (?,?,?,?)", selection.categoryId, selection.nomineeId, participant.id, castAt);
+    }
+    return { ok: true, message: "Votes received.", votedCategoryIds: validated.map(selection => selection.categoryId) };
   }
 
   async hostAction(token, action, body) {
@@ -338,14 +360,11 @@ export class LiveRoom extends DurableObject {
     }
 
     if (action === "start-voting") {
-      if (room.phase !== "ready" && room.phase !== "results") return fail("Close nominations before starting voting.", 409);
-      const categoryId = String(body.categoryId || "");
-      if (!this.categories(room).some(item => item.id === categoryId)) return fail("Choose a valid category.");
-      const nominees = this.sql.exec("SELECT COUNT(*) AS count FROM nominations WHERE category_id = ? AND status = 'approved'", categoryId).one().count;
-      if (!nominees) return fail("Approve at least one nominee for this category first.", 409);
-      if (this.sql.exec("SELECT category_id FROM completed_categories WHERE category_id = ?", categoryId).toArray().length) return fail("This category vote has already ended.", 409);
+      if (room.phase !== "ready") return fail("Voting can only be opened once, after nominations close.", 409);
+      const nomineeCount = this.sql.exec("SELECT COUNT(*) AS count FROM nominations WHERE status = 'approved'").one().count;
+      if (!nomineeCount) return fail("Approve at least one nominee before opening event voting.", 409);
       const endsAt = now + room.voting_seconds * 1000;
-      this.sql.exec("UPDATE room SET phase = 'voting', active_category_id = ?, voting_ends_at = ?, published_results_json = '[]', results_updated_at = ? WHERE id = 1", categoryId, endsAt, now);
+      this.sql.exec("UPDATE room SET phase = 'voting', active_category_id = NULL, voting_ends_at = ?, published_results_json = '[]', results_updated_at = ? WHERE id = 1", endsAt, now);
       this.publishResults();
       await this.ctx.storage.setAlarm(Math.min(endsAt, now + room.update_seconds * 1000));
       this.broadcastAll();
@@ -353,7 +372,7 @@ export class LiveRoom extends DurableObject {
     }
 
     if (action === "close-voting") {
-      if (room.phase !== "voting") return fail("There is no open category vote to close.", 409);
+      if (room.phase !== "voting") return fail("There is no open event vote to close.", 409);
       this.finishPoll();
       await this.ctx.storage.deleteAlarm();
       this.broadcastAll();
@@ -379,34 +398,13 @@ export class LiveRoom extends DurableObject {
   }
 
   finishPoll() {
-    const room = this.state();
     this.publishResults();
-    if (room?.active_category_id) {
-      this.sql.exec("INSERT OR IGNORE INTO completed_categories (category_id, completed_at) VALUES (?, ?)", room.active_category_id, Date.now());
-    }
-    this.sql.exec("UPDATE room SET phase = 'results', voting_ends_at = NULL WHERE id = 1");
+    this.sql.exec("UPDATE room SET phase = 'results', voting_ends_at = NULL, final_results_json = ? WHERE id = 1", JSON.stringify(this.finalResults()));
   }
 
   publishResults() {
-    const room = this.state();
-    if (!room?.active_category_id) return;
-    const results = this.sql.exec(
-      `SELECT n.id, n.name, COUNT(v.participant_id) AS votes
-       FROM nominations n
-       LEFT JOIN votes v ON v.nominee_id = n.id AND v.category_id = n.category_id
-       WHERE n.category_id = ? AND n.status = 'approved'
-       GROUP BY n.id, n.name
-       ORDER BY votes DESC, n.name COLLATE NOCASE ASC`,
-      room.active_category_id
-    ).toArray();
-    const totalVotes = results.reduce((sum, item) => sum + Number(item.votes), 0);
-    const rounded = results.map(item => ({
-      nomineeId: item.id,
-      name: item.name,
-      votes: Number(item.votes),
-      percentage: totalVotes ? Math.round(Number(item.votes) * 1000 / totalVotes) / 10 : 0
-    }));
-    this.sql.exec("UPDATE room SET published_results_json = ?, results_updated_at = ? WHERE id = 1", JSON.stringify({ nominees: rounded, totalVotes }), Date.now());
+    const results = this.finalResults().map(({ winners, ...category }) => category);
+    this.sql.exec("UPDATE room SET published_results_json = ?, results_updated_at = ? WHERE id = 1", JSON.stringify(results), Date.now());
   }
 
   finalResults() {
@@ -446,6 +444,11 @@ export class LiveRoom extends DurableObject {
     const categories = this.categories(current);
     const approved = this.sql.exec("SELECT id,category_id,name,support_count FROM nominations WHERE status = 'approved' ORDER BY created_at,name COLLATE NOCASE").toArray();
     const nomineesByCategory = Object.fromEntries(categories.map(category => [category.id, approved.filter(nominee => nominee.category_id === category.id).map(nominee => ({ id: nominee.id, name: nominee.name, supportCount: nominee.support_count }))]));
+    let publishedResults = current.published_results_json ? JSON.parse(current.published_results_json) : [];
+    if (!Array.isArray(publishedResults)) {
+      const legacyCategory = categories.find(category => category.id === current.active_category_id);
+      publishedResults = legacyCategory ? [{ categoryId: legacyCategory.id, category: legacyCategory.title, ...publishedResults }] : [];
+    }
     return {
       ok: true,
       pin: current.pin,
@@ -459,7 +462,7 @@ export class LiveRoom extends DurableObject {
       votingSeconds: current.voting_seconds,
       updateSeconds: current.update_seconds,
       participantCount: Number(this.sql.exec("SELECT COUNT(*) AS count FROM participants").one().count),
-      results: current.published_results_json ? JSON.parse(current.published_results_json) : null,
+      results: publishedResults,
       finalResults: current.final_results_json ? JSON.parse(current.final_results_json) : [],
       resultsUpdatedAt: current.results_updated_at
     };
@@ -471,10 +474,9 @@ export class LiveRoom extends DurableObject {
     const room = this.state();
     if (!room) return fail("This live room could not be found.", 404);
     this.closeIfExpired(room);
-    const current = this.state();
-    const voted = current.active_category_id ? this.sql.exec("SELECT nominee_id FROM votes WHERE category_id = ? AND participant_id = ?", current.active_category_id, participant.id).toArray()[0] : null;
-    const nominated = this.sql.exec("SELECT category_id FROM nomination_authors WHERE participant_id = ?", participant.id).toArray().map(row => row.category_id);
-    return { ok: true, voted: !!voted, votedNomineeId: voted?.nominee_id || null, nominatedCategoryIds: nominated };
+    const votedCategoryIds = this.sql.exec("SELECT category_id FROM votes WHERE participant_id = ?", participant.id).toArray().map(row => row.category_id);
+    const nominatedCategoryIds = this.sql.exec("SELECT category_id FROM nomination_authors WHERE participant_id = ?", participant.id).toArray().map(row => row.category_id);
+    return { ok: true, votedCategoryIds, nominatedCategoryIds };
   }
 
   async hostSnapshot(token) {

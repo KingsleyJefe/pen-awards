@@ -4,6 +4,7 @@ const pin = new URLSearchParams(location.search).get("pin") || "";
 let socket = null;
 let timer = null;
 let snapshot = null;
+let renderedJoinUrl = "";
 
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 const setConnection = (online, text) => {
@@ -35,15 +36,44 @@ function rowsMarkup(result) {
   const max = Math.max(1, ...nominees.map(item => Number(item.votes) || 0));
   return nominees.map(item => `<div class="result-row"><strong>${escapeHTML(item.name)}</strong><div class="result-track"><div class="result-fill" style="width:${Math.max(0, Math.min(100, (Number(item.votes) / max) * 100))}%"></div></div><span class="result-count">${Number(item.votes)} · ${Number(item.percentage).toFixed(1)}%</span></div>`).join("");
 }
+function resultsMarkup(results) {
+  return (results || []).map(category => {
+    const total = Number(category.totalVotes || 0);
+    return `<section class="category-card"><h3>${escapeHTML(category.category)}</h3><div class="results">${rowsMarkup(category)}</div><p class="hint">${total} vote${total === 1 ? "" : "s"}</p></section>`;
+  }).join("") || '<p class="hint">No category results are available yet.</p>';
+}
+function renderJoinInfo(roomPin) {
+  const joinUrl = new URL("./index.html", location.href);
+  joinUrl.searchParams.set("pin", roomPin);
+  if (joinUrl.href === renderedJoinUrl) return;
+  renderedJoinUrl = joinUrl.href;
+  const link = $("#displayJoinLink");
+  link.href = joinUrl.href;
+  link.textContent = joinUrl.href;
+  const message = $("#displayQrMessage");
+  message.textContent = "";
+  if (!window.QRCode?.toCanvas) {
+    message.textContent = "QR code unavailable. Use the participant link above.";
+    return;
+  }
+  try {
+    window.QRCode.toCanvas($("#displayJoinQr"), joinUrl.href, { width: 220, margin: 1, color: { dark: "#10100e", light: "#ffffff" } })
+      .catch(() => { message.textContent = "QR code could not be drawn. Use the participant link above."; });
+  } catch {
+    message.textContent = "QR code could not be drawn. Use the participant link above.";
+  }
+}
 function render(data) {
   snapshot = data;
+  renderJoinInfo(data.pin);
   $("#roomPanel").hidden = false;
   $("#eventEyebrow").textContent = data.title;
   $("#eventTitle").textContent = data.phase === "finished" ? "The winners are decided." : "Welcome to the live awards.";
   $("#eventSubtitle").textContent = data.phase === "finished" ? "Final results from every category." : "Join on your phone with the room PIN and a nickname.";
   $("#roomPin").textContent = data.pin;
   $("#participantCount").textContent = Number(data.participantCount || 0).toLocaleString();
-  $("#roundLabel").textContent = data.phase === "voting" ? "Live vote" : data.phase === "nominations" ? "Nominations" : data.phase === "finished" ? "Winners" : "Next up";
+  const phaseLabels = { nominations: "Nominations", ready: "Ready to vote", voting: "Voting", results: "Results", finished: "Winners" };
+  $("#roundLabel").textContent = phaseLabels[data.phase] || "Event";
   setPhase(data.phase);
   $("#nominationsView").hidden = data.phase !== "nominations";
   $("#waitingView").hidden = data.phase !== "ready";
@@ -53,17 +83,11 @@ function render(data) {
   if (data.phase === "nominations") $("#approvedCategories").innerHTML = categoryCards(data, true);
   if (data.phase === "ready") $("#readyCategories").innerHTML = categoryCards(data, false);
   if (data.phase === "voting") {
-    const category = data.categories.find(item => item.id === data.activeCategoryId);
-    $("#votingCategory").textContent = category?.title || "Voting";
     $("#resultsCadence").textContent = `Results update every ${data.updateSeconds} seconds`;
-    $("#liveResults").innerHTML = rowsMarkup(data.results);
+    $("#liveResults").innerHTML = resultsMarkup(data.results);
     $("#updatedAt").textContent = data.resultsUpdatedAt ? `Last update: ${new Date(data.resultsUpdatedAt).toLocaleTimeString()}` : "Waiting for the first update…";
   }
-  if (data.phase === "results") {
-    const category = data.categories.find(item => item.id === data.activeCategoryId);
-    $("#closedCategory").textContent = category?.title || "Category results";
-    $("#finalCategoryResults").innerHTML = rowsMarkup(data.results);
-  }
+  if (data.phase === "results") $("#finalCategoryResults").innerHTML = resultsMarkup(data.results);
   if (data.phase === "finished") {
     $("#winnerCards").innerHTML = (data.finalResults || []).map(category => {
       const winners = category.winners || [];
