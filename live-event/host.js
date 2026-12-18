@@ -87,6 +87,7 @@ function renderControls(snapshot) {
   $("#finishEvent").hidden = phase === "finished";
   $("#downloadFull").hidden = phase !== "finished";
   $("#downloadWinners").hidden = phase !== "finished";
+  $("#newEvent").hidden = phase !== "finished";
   $("#startVote").disabled = approvedCategories.length === 0 || phase !== "ready";
 
   if (phase === "voting") {
@@ -235,6 +236,20 @@ $("#copyPin").addEventListener("click", async () => {
 });
 $("#downloadFull").addEventListener("click", () => exportLiveResults(false));
 $("#downloadWinners").addEventListener("click", () => exportLiveResults(true));
+$("#newEvent").addEventListener("click", () => {
+  if (!confirm("Create another event? Download any results first. This clears this browser's saved host access to the closed room.")) return;
+  localStorage.removeItem(storageKey);
+  active = null;
+  latest = null;
+  clearInterval(refreshTimer);
+  clearInterval(clockTimer);
+  $("#hostPanel").hidden = true;
+  $("#setupPanel").hidden = false;
+  $("#hostPassword").value = "";
+  setMessage("#setupMessage", "The previous event is closed. Set up your next event.", "success");
+  setConnection(!!apiBase, apiBase ? "Live service ready" : "Configure live-event/config.js to connect");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
