@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10100e"><title>Live Awards Display · Penultimate Awards</title>
+  <link rel="stylesheet" href="./live.css"><script src="./config.js"></script><script type="module" src="./display.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <div class="brand">Penultimate Awards · Live</div>
+    <header class="hero"><div class="eyebrow" id="eventEyebrow">A live event</div><h1 id="eventTitle">Waiting for the host.</h1><p id="eventSubtitle">The live nomination and voting display will appear here when you open it with a room PIN.</p></header>
+    <p id="connection" class="connection" data-online="false">Connecting…</p>
+    <section class="panel" id="roomPanel" hidden>
+      <div class="section-head"><div><div class="eyebrow">Join on your phone</div><div class="pin" id="roomPin">000000</div></div><span class="status" id="phaseBadge" data-phase="nominations">Nominations</span></div>
+      <div class="stats"><div class="stat"><span>In the room</span><strong id="participantCount">0</strong></div><div class="stat"><span>Round</span><strong id="roundLabel">Nominations</strong></div><div class="stat"><span>Time left</span><strong class="countdown" id="displayCountdown">--</strong></div></div>
+      <div id="nominationsView" class="panel" style="margin-top:18px" hidden><div class="section-head"><h2>Nominations approved</h2><span class="hint">Suggestions are checked by the host before appearing.</span></div><div class="category-list" id="approvedCategories"></div></div>
+      <div id="waitingView" class="panel" style="margin-top:18px" hidden><h2 class="winner">The nominations are in.</h2><p class="hint">The host is getting the categories ready for voting.</p><div class="category-list" id="readyCategories"></div></div>
+      <div id="votingView" class="panel" style="margin-top:18px" hidden><div class="section-head"><div><div class="eyebrow">Vote in this category</div><h2 class="winner" id="votingCategory"></h2></div><span class="hint" id="resultsCadence"></span></div><div class="results" id="liveResults"></div><p class="hint" id="updatedAt"></p></div>
+      <div id="resultsView" class="panel" style="margin-top:18px" hidden><div class="section-head"><h2 class="winner" id="closedCategory"></h2><span class="status" data-phase="finished">Final results</span></div><div class="results" id="finalCategoryResults"></div></div>
+      <div id="finishedView" class="panel" style="margin-top:18px" hidden><div class="section-head"><h2 class="winner">And the winners are…</h2><span class="status" data-phase="finished">Event complete</span></div><div class="category-list" id="winnerCards"></div></div>
+    </section>
+  </main>
+</body>
+</html>

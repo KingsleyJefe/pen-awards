@@ -108,3 +108,7 @@ To review and optimize images already in the `awards-photos` bucket:
 5. After reviewing the dry-run totals, run `node scripts/optimize-nominee-images.mjs --apply` to upload new WebP objects and update `award_nominees.photo_url`. The original objects remain in Storage.
 
 The database update matches nominee IDs and checks that each `photo_url` still points to the source image before replacing it. Review the dry-run output before using `--apply`.
+
+## Live Event mode
+
+The optional Kahoot-style event has its own Vercel pages and Cloudflare Worker, with no live-event database or realtime traffic on Supabase. For Cloudflare setup, host-password configuration, room flow, voting timer and results interval, see [live-event/README.md](live-event/README.md). Existing public-ballot data and nominee photo storage remain on Supabase.

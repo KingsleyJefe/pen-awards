@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10100e"><title>Live Event Host · Penultimate Awards</title>
+  <link rel="stylesheet" href="./live.css"><script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js" defer></script>
+  <script src="./config.js"></script><script type="module" src="./host.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <div class="brand">Penultimate Awards · Live Host</div>
+    <header class="hero"><div class="eyebrow">Host control room</div><h1>Bring the room into the vote.</h1><p>Create a separate live event, review incoming nominations, and run timed category votes. The live event uses its own Cloudflare session data and does not change the published ballot.</p></header>
+    <p id="connection" class="connection" data-online="false">Connecting to live service…</p>
+    <section class="panel" id="setupPanel">
+      <div class="section-head"><h2>Start a live event</h2><span class="status" data-phase="nominations">New room</span></div>
+      <form id="createForm" class="stack">
+        <div class="field"><label for="hostPassword">Live host password</label><input id="hostPassword" type="password" autocomplete="current-password" required><small class="hint">The password is set once as a Cloudflare secret. It is never stored in this page.</small></div>
+        <div class="field"><label for="eventTitle">Event title</label><input id="eventTitle" value="Penultimate Awards Live" maxlength="100" required></div>
+        <div class="field"><label for="categories">Categories · one per line</label><textarea id="categories" placeholder="Best Dressed&#10;Class Clown&#10;Biggest Brain" required></textarea></div>
+        <div class="row">
+          <div class="field"><label for="duration">Voting time per category (seconds)</label><input id="duration" type="number" min="15" max="900" value="60" required></div>
+          <div class="field"><label for="interval">Display results every</label><select id="interval"><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></div>
+        </div>
+        <button class="btn" type="submit">Create event room</button><p class="message" id="setupMessage" role="status"></p>
+      </form>
+    </section>
+    <section class="panel" id="hostPanel" hidden>
+      <div class="section-head"><div><div class="eyebrow">Room PIN</div><div id="roomPin" class="pin">000000</div></div><span class="status" id="phaseBadge" data-phase="nominations">Nominations</span></div>
+      <div class="row">
+        <div class="panel" style="margin:0;text-align:center"><canvas id="joinQr" class="qr" aria-label="QR code for participants"></canvas><div class="hint">Scan to join nominations and voting</div></div>
+        <div class="stack">
+          <div class="stats"><div class="stat"><span>Joined</span><strong id="participantCount">0</strong></div><div class="stat"><span>Vote window</span><strong id="durationLabel">60s</strong></div><div class="stat"><span>Results cadence</span><strong id="intervalLabel">10s</strong></div></div>
+          <div class="code-links"><a id="joinLink" target="_blank" rel="noreferrer">Open participant page</a><a id="displayLink" target="_blank" rel="noreferrer">Open main display</a><button type="button" class="btn secondary fit" id="copyPin">Copy room PIN</button></div>
+        </div>
+      </div>
+      <div class="panel" id="queuePanel">
+        <div class="section-head"><h3>Nomination approval queue</h3><span class="hint" id="queueCount">0 waiting</span></div>
+        <div class="queue" id="queue"></div>
+        <p id="queueEmpty" class="hint">New suggestions from phones will appear here for approval.</p>
+        <div class="row"><button class="btn" id="closeNominations" type="button">Close nominations</button></div>
+        <p id="nominationStatus" class="message" role="status"></p>
+      </div>
+      <div class="panel" id="voteControls" hidden>
+        <div class="section-head"><h3>Run a category vote</h3><span class="hint">Phone votes are recorded immediately. The main display refreshes its tally on the chosen cadence.</span></div>
+        <div class="row">
+          <div class="field"><label for="voteCategory">Category</label><select id="voteCategory"></select></div>
+          <button class="btn fit" id="startVote" type="button">Start timed vote</button>
+          <button class="btn danger fit" id="closeVote" type="button" hidden>Close this vote</button>
+        </div>
+        <div class="countdown" id="hostCountdown"></div>
+        <p class="message" id="hostMessage" role="status"></p>
+      </div>
+      <div class="row"><button class="btn secondary" id="downloadFull" type="button" hidden>Download full results CSV</button><button class="btn secondary" id="downloadWinners" type="button" hidden>Download winners CSV</button><button class="btn danger" id="finishEvent" type="button">End live event</button></div>
+    </section>
+    <p class="hint">Event PINs and nicknames are designed for an in-room activity. They do not verify a person’s real-world identity like the official ballot’s individual codes.</p>
+  </main>
+
+</body>
+</html>

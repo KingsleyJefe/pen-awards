@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10100e"><title>Join the Live Awards · Penultimate Awards</title>
+  <link rel="stylesheet" href="./live.css"><script src="./config.js"></script><script type="module" src="./phone.js"></script>
+</head>
+<body>
+  <main class="shell narrow">
+    <div class="brand">Penultimate Awards · Live</div>
+    <header class="hero"><div class="eyebrow">A room-wide vote</div><h1>Join the awards.</h1><p>Enter the PIN on the event screen, choose a nickname, and nominate or vote when the host opens each round.</p></header>
+    <p id="connection" class="connection" data-online="false">Connecting…</p>
+    <section class="panel" id="joinPanel">
+      <form id="joinForm" class="stack">
+        <div class="field"><label for="pin">Six-digit event PIN</label><input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div>
+        <div class="field"><label for="nickname">Your nickname</label><input id="nickname" maxlength="32" minlength="2" autocomplete="nickname" required></div>
+        <button class="btn" type="submit">Join event</button><p class="message" id="joinMessage" role="status"></p>
+      </form>
+    </section>
+    <section class="panel" id="eventPanel" hidden>
+      <div class="section-head"><div><div class="eyebrow" id="eventTitle">Live Event</div><h2 id="greeting">Welcome</h2></div><span class="status" id="phaseBadge" data-phase="nominations">Nominations</span></div>
+      <div id="nominationPane" hidden>
+        <p class="hint">Send one suggestion per category. Similar suggestions are grouped for the host to review.</p>
+        <form id="nominationForm" class="stack">
+          <div class="field"><label for="nominationCategory">Category</label><select id="nominationCategory" required></select></div>
+          <div class="field"><label for="nomineeName">Nominee name</label><input id="nomineeName" maxlength="80" placeholder="Type a name" required></div>
+          <button class="btn" type="submit">Send nomination</button><p class="message" id="nominationMessage" role="status"></p>
+        </form>
+      </div>
+      <div id="waitingPane" hidden><p class="hint" id="waitingMessage">Wait for the host to start a category vote.</p></div>
+      <div id="votingPane" hidden>
+        <div class="eyebrow">Vote now · <span id="secondsRemaining">--</span>s left</div>
+        <h2 id="activeCategory" class="winner"></h2>
+        <div class="nominee-grid" id="voteChoices"></div>
+        <button class="btn" id="castLiveVote" type="button" disabled>Choose a nominee</button>
+        <p class="message" id="voteMessage" role="status"></p>
+      </div>
+      <div id="resultsPane" hidden><p class="hint">This category is closed. Watch the main screen for results and the next round.</p><h2 id="resultsCategory" class="winner"></h2></div>
+      <div id="finishedPane" hidden><h2 class="winner">The live event has ended.</h2><p class="hint">Thanks for taking part.</p></div>
+    </section>
+  </main>
+</body>
+</html>
