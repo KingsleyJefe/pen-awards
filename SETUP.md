@@ -21,7 +21,7 @@ The voter flow does not create Supabase Auth accounts. A voter searches the impo
 
 ## 2. Apply the database migration
 
-Open the project's SQL Editor and run the files in supabase/migrations in filename order. For a project that already ran 202612060001_awards_platform.sql, run only the newer migration to apply its fix. The migrations create the schema, row-level security rules, photo bucket, result functions, and ballot transaction.
+Open the project's SQL Editor and run the files in supabase/migrations in filename order. For a project that already ran the original award platform migration, apply only any newer migration files that have not yet been run. The migrations create the schema, row-level security rules, photo bucket, result functions, and ballot transaction. The attendee registration setup also needs `202612180001_registration_roster_sync.sql`; it adds an admin-only function to copy class names into the separate Cloudflare registration event.
 
 ## 3. Create the first administrator
 
@@ -111,4 +111,4 @@ The database update matches nominee IDs and checks that each `photo_url` still p
 
 ## Live Event mode
 
-The optional Kahoot-style event has its own Vercel pages and Cloudflare Worker, with no live-event database or realtime traffic on Supabase. For Cloudflare setup, host-password configuration, room flow, voting timer and results interval, see [live-event/README.md](live-event/README.md). Existing public-ballot data and nominee photo storage remain on Supabase.
+The optional live event uses Vercel pages and Cloudflare Durable Objects for event data. Attendee registration syncs the class roster once from Supabase; registration and raffle traffic stays on Cloudflare. For host-password setup and instructions for nominations, voting, attendee check-in, and raffle display, see [live-event/README.md](live-event/README.md). The published ballot and nominee photo storage remain on Supabase.

@@ -127,8 +127,11 @@
     @media(hover:none){.preview-toolbar .btn.secondary:hover{background:transparent}}
     @media(pointer:coarse){input,select{font-size:16px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+    #registrationStaffQr{display:block;width:180px;height:180px;margin:0 auto 14px;padding:8px;background:#fff;image-rendering:pixelated}
   </style>
   <script src="supabase-config.js"></script>
+  <script src="live-event/config.js"></script>
+  <script src="live-event/qrcode.min.js"></script>
 </head>
 <body>
   <section class="login" id="login">
@@ -154,6 +157,7 @@
         <button class="active" data-view="overview">Overview</button>
         <button data-view="awards">Awards & nominees</button>
         <button data-view="voters">Voter codes</button>
+        <button data-view="registration">Attendees & raffle</button>
         <button data-view="voting">Voting controls</button>
         <button data-view="results">Results & activity</button>
       </nav>
@@ -301,6 +305,54 @@
           <div class="surface"><h3>Voting activity by day</h3><div id="activity"></div></div>
           <div class="surface"><h3>Admin audit log</h3><div id="auditLog" class="audit"></div></div>
           <div class="surface" id="identifiedSurface" hidden><h3>Identified ballots</h3><div class="note">Anonymous mode is off. These voter names are linked to their submitted choices and are visible only to administrators.</div><div id="identifiedBallots"></div></div>
+        </section>
+        <section class="view" id="view-registration" hidden>
+          <div class="page-intro"><div><div class="eyebrow">Event check-in</div><h2>Attendees & raffle</h2><p>Sync the class names once, register attendees with their door-issued numbers, then draw and reveal raffle winners.</p></div></div>
+          <section class="surface" id="registrationSetup">
+            <div class="surface-head"><h3>Create a registration event</h3><span class="hint">Registration and raffle activity runs on Cloudflare.</span></div>
+            <div class="note">Only class member IDs and names are copied from Supabase. Voting codes and ballot records are not included. The roster sync runs once when this event is created.</div>
+            <div class="form-grid">
+              <div><label for="registrationTitle">Event name</label><input id="registrationTitle" maxlength="100" value="Penultimate Awards Raffle"></div>
+              <div><label for="registrationHostPassword">Cloudflare live host password</label><input id="registrationHostPassword" type="password" autocomplete="current-password" required></div>
+            </div>
+            <div class="toolbar"><button class="btn gold" id="createRegistrationEvent" type="button">Sync class & create event</button></div>
+            <p class="message" id="registrationSetupMessage" role="status"></p>
+          </section>
+          <section class="surface" id="registrationEventPanel" hidden>
+            <div class="surface-head"><div><h3 id="registrationEventTitle">Registration event</h3><span class="hint">PIN <strong id="registrationPin"></strong> · <span id="registrationPhase">Registration open</span></span></div><div class="toolbar"><select id="registrationEventSelect" aria-label="Saved registration events"></select><button class="btn secondary" id="refreshRegistration" type="button">Refresh</button></div></div>
+            <div class="grid">
+              <div class="metric"><span>Class roster</span><strong id="registrationRosterCount">—</strong></div>
+              <div class="metric"><span>Registered</span><strong id="registrationCount">—</strong></div>
+              <div class="metric"><span>Still eligible</span><strong id="raffleEligibleCount">—</strong></div>
+            </div>
+            <div class="two-col">
+              <div class="surface">
+                <h3>Staff registration link</h3>
+                <p class="hint">Share this privately with door staff. It contains access to the class name search and number entry.</p>
+                <canvas id="registrationStaffQr" class="qr" aria-label="QR code for staff registration"></canvas>
+                <p class="code-links"><a id="registrationStaffLink" target="_blank" rel="noreferrer">Open staff registration</a><button class="btn secondary" id="copyRegistrationStaffLink" type="button">Copy staff link</button></p>
+              </div>
+              <div class="surface">
+                <h3>Raffle display</h3>
+                <p class="hint">Open this on the projector or main event screen. It shows draw results after they are saved.</p>
+                <p class="code-links"><a id="raffleDisplayLink" target="_blank" rel="noreferrer">Open raffle display</a><button class="btn secondary" id="copyRaffleDisplayLink" type="button">Copy display link</button></p>
+                <div class="toolbar"><button class="btn danger" id="closeRegistration" type="button">Close registration</button><span class="hint" id="registrationCloseHint">Close check-in before the first draw.</span></div>
+              </div>
+            </div>
+            <section class="surface">
+              <div class="surface-head"><div><h3>Draw a raffle</h3><p class="hint">Winners are selected securely and cannot win another prize in this event.</p></div></div>
+              <div class="form-grid">
+                <div><label for="rafflePrizeName">Prize</label><input id="rafflePrizeName" maxlength="100" placeholder="Grand prize"></div>
+                <div><label for="raffleWinnerCount">Number of winners</label><input id="raffleWinnerCount" type="number" min="1" max="20" value="1"></div>
+              </div>
+              <div class="toolbar"><button class="btn gold" id="drawRaffleWinners" type="button" disabled>Draw winner</button><p class="message" id="raffleMessage" role="status"></p></div>
+            </section>
+            <section class="surface">
+              <div class="surface-head"><h3>Registered attendees</h3><button class="btn secondary" id="exportAttendees" type="button">Export CSV</button></div>
+              <div class="table-wrap"><table><thead><tr><th>Name</th><th>Number</th><th>Registered</th></tr></thead><tbody id="registrationAttendees"></tbody></table></div>
+            </section>
+            <section class="surface"><div class="surface-head"><h3>Draw history</h3></div><div id="raffleDrawHistory" class="audit"></div></section>
+          </section>
         </section>
       </div>
     </main>

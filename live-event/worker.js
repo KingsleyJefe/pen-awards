@@ -57,6 +57,68 @@ export default {
       return respond(request, env, { ok: false, message: "This site is not allowed to use the live event service." }, 403);
     }
 
+    if (url.pathname === "/api/registration-events" && request.method === "POST") {
+      const body = await jsonBody(request);
+      if (!body || !env.LIVE_HOST_PASSWORD || !sameSecret(body.hostPassword, env.LIVE_HOST_PASSWORD)) {
+        return respond(request, env, { ok: false, message: "Host access could not be verified." }, 401);
+      }
+      const title = cleanName(body.title).slice(0, 100) || "Penultimate Awards Registration";
+      if (!Array.isArray(body.roster) || body.roster.length < 1 || body.roster.length > 1000) {
+        return respond(request, env, { ok: false, message: "Sync a class list with between 1 and 1,000 people first." }, 400);
+      }
+      const roster = [];
+      const knownPeople = new Set();
+      for (const person of body.roster) {
+        const voterId = String(person?.voter_id || person?.id || "").trim();
+        const displayName = cleanName(person?.display_name || person?.name).slice(0, 160);
+        if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(voterId) || !displayName) {
+          return respond(request, env, { ok: false, message: "The synced class list contains an invalid name or roster ID." }, 400);
+        }
+        if (knownPeople.has(voterId)) continue;
+        knownPeople.add(voterId);
+        roster.push({ voterId, displayName });
+      }
+      if (!roster.length) return respond(request, env, { ok: false, message: "The synced class list is empty." }, 400);
+      const hostToken = randomToken();
+      const staffToken = randomToken();
+      const hostTokenHash = await hash(hostToken);
+      const staffTokenHash = await hash(staffToken);
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const randomPin = new Uint32Array(1);
+        crypto.getRandomValues(randomPin);
+        const pin = String(100000 + (randomPin[0] % 900000));
+        const event = env.REGISTRATION_EVENTS.get(env.REGISTRATION_EVENTS.idFromName(pin));
+        const result = await event.initialize({ pin, title, roster, hostTokenHash, staffTokenHash });
+        if (result.created) return respond(request, env, { ok: true, pin, title, rosterCount: roster.length, hostToken, staffToken }, 201);
+      }
+      return respond(request, env, { ok: false, message: "Could not create a registration PIN. Please try again." }, 503);
+    }
+
+    const registrationMatch = url.pathname.match(/^\/api\/registration-events\/(\d{6})(?:\/(.*))?$/);
+    if (registrationMatch) {
+      const [, pin, action = ""] = registrationMatch;
+      if (!isPin(pin)) return respond(request, env, { ok: false, message: "Enter a valid six-digit registration PIN." }, 400);
+      const event = env.REGISTRATION_EVENTS.get(env.REGISTRATION_EVENTS.idFromName(pin));
+      try {
+        let result;
+        if (action === "public" && request.method === "GET") result = await event.publicSnapshot();
+        else if (action === "host-snapshot" && request.method === "GET") result = await event.hostSnapshot(bearer(request));
+        else if (action === "staff-snapshot" && request.method === "GET") result = await event.staffSnapshot(bearer(request));
+        else if (action === "search" && request.method === "GET") result = await event.searchRoster(bearer(request), url.searchParams.get("q") || "");
+        else if (action === "register" && request.method === "POST") {
+          const body = await jsonBody(request);
+          result = await event.registerAttendee(bearer(request), body?.voterId, body?.ticketNumber);
+        } else if (action === "close" && request.method === "POST") result = await event.closeRegistration(bearer(request));
+        else if (action === "draw" && request.method === "POST") {
+          const body = await jsonBody(request);
+          result = await event.drawWinners(bearer(request), body?.prizeName, body?.winnerCount);
+        } else return respond(request, env, { ok: false, message: "Registration event endpoint not found." }, 404);
+        return respond(request, env, result, result.ok ? 200 : result.status || 400);
+      } catch (error) {
+        console.error("Registration event request failed:", error instanceof Error ? error.message : "unknown error");
+        return respond(request, env, { ok: false, message: "The registration event could not be updated. Please reconnect and try again." }, 500);
+      }
+    }
     if (url.pathname === "/api/sessions" && request.method === "POST") {
       const body = await jsonBody(request);
       if (!body || !env.LIVE_HOST_PASSWORD || !sameSecret(body.hostPassword, env.LIVE_HOST_PASSWORD)) {
@@ -562,4 +624,241 @@ export class LiveRoom extends DurableObject {
   broadcastPublic() { this.broadcast("display"); }
   broadcastHost() { this.broadcast("host"); }
   broadcastAll() { this.broadcast(); }
+}
+
+
+const ticketKey = value => String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toUpperCase();
+const secureRandomIndex = maximum => {
+  if (!Number.isInteger(maximum) || maximum < 1) throw new Error("Invalid raffle range.");
+  const range = 0x100000000;
+  const limit = Math.floor(range / maximum) * maximum;
+  const value = new Uint32Array(1);
+  do { crypto.getRandomValues(value); } while (value[0] >= limit);
+  return value[0] % maximum;
+};
+
+export class RegistrationEvent extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS registration_event (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      pin TEXT NOT NULL,
+      title TEXT NOT NULL,
+      phase TEXT NOT NULL CHECK (phase IN ('open', 'closed')),
+      host_token_hash TEXT NOT NULL,
+      staff_token_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS class_roster (
+      voter_id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      name_key TEXT NOT NULL
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS attendees (
+      voter_id TEXT PRIMARY KEY REFERENCES class_roster(voter_id),
+      ticket_number TEXT NOT NULL,
+      ticket_key TEXT NOT NULL UNIQUE,
+      registered_at INTEGER NOT NULL
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS raffle_draws (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      prize_name TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      winner_count INTEGER NOT NULL
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS raffle_winners (
+      draw_id INTEGER NOT NULL REFERENCES raffle_draws(id),
+      voter_id TEXT NOT NULL REFERENCES class_roster(voter_id),
+      display_name TEXT NOT NULL,
+      ticket_number TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      PRIMARY KEY (draw_id, voter_id),
+      UNIQUE (voter_id)
+    )`);
+    this.sql.exec("CREATE INDEX IF NOT EXISTS class_roster_name_key ON class_roster(name_key)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS attendees_registered_at ON attendees(registered_at)");
+  }
+
+  state() {
+    return this.sql.exec("SELECT * FROM registration_event WHERE id = 1").toArray()[0] || null;
+  }
+
+  initialize(config) {
+    return this.ctx.storage.transactionSync(() => {
+      if (this.state()) return { created: false };
+      const now = Date.now();
+      this.sql.exec(
+        "INSERT INTO registration_event (id,pin,title,phase,host_token_hash,staff_token_hash,created_at) VALUES (1,?,?, 'open',?,?,?)",
+        config.pin, config.title, config.hostTokenHash, config.staffTokenHash, now
+      );
+      for (const person of config.roster) {
+        this.sql.exec(
+          "INSERT INTO class_roster (voter_id,display_name,name_key) VALUES (?,?,?)",
+          person.voterId, person.displayName, nameKey(person.displayName)
+        );
+      }
+      return { created: true };
+    });
+  }
+
+  async hasToken(token, column) {
+    const row = this.state();
+    if (!row || !token) return false;
+    const actual = await hash(token);
+    return sameSecret(actual, row[column]);
+  }
+
+  async hostAllowed(token) { return this.hasToken(token, "host_token_hash"); }
+  async staffAllowed(token) { return this.hasToken(token, "staff_token_hash"); }
+
+  async publicSnapshot() {
+    const event = this.state();
+    if (!event) return fail("This registration event was not found.", 404);
+    return {
+      ok: true,
+      pin: event.pin,
+      title: event.title,
+      phase: event.phase,
+      registeredCount: Number(this.sql.exec("SELECT COUNT(*) AS count FROM attendees").one().count),
+      draws: this.drawList().map(draw => ({ ...draw, winners: draw.winners.map(({ voter_id, ...winner }) => winner) }))
+    };
+  }
+
+  async staffSnapshot(token) {
+    if (!await this.staffAllowed(token)) return fail("Staff access could not be verified.", 401);
+    const event = this.state();
+    if (!event) return fail("This registration event was not found.", 404);
+    return {
+      ok: true,
+      pin: event.pin,
+      title: event.title,
+      phase: event.phase,
+      rosterCount: Number(this.sql.exec("SELECT COUNT(*) AS count FROM class_roster").one().count),
+      registeredCount: Number(this.sql.exec("SELECT COUNT(*) AS count FROM attendees").one().count)
+    };
+  }
+
+  async hostSnapshot(token) {
+    if (!await this.hostAllowed(token)) return fail("Organizer access could not be verified.", 401);
+    const event = this.state();
+    if (!event) return fail("This registration event was not found.", 404);
+    const attendees = this.sql.exec(
+      `SELECT a.voter_id, r.display_name, a.ticket_number, a.registered_at
+       FROM attendees a JOIN class_roster r ON r.voter_id = a.voter_id
+       ORDER BY a.registered_at DESC, r.display_name COLLATE NOCASE`
+    ).toArray();
+    return {
+      ok: true,
+      pin: event.pin,
+      title: event.title,
+      phase: event.phase,
+      rosterCount: Number(this.sql.exec("SELECT COUNT(*) AS count FROM class_roster").one().count),
+      registeredCount: attendees.length,
+      attendees,
+      draws: this.drawList()
+    };
+  }
+
+  async searchRoster(token, query) {
+    if (!await this.staffAllowed(token)) return fail("Staff access could not be verified.", 401);
+    const event = this.state();
+    if (!event) return fail("This registration event was not found.", 404);
+    if (event.phase !== "open") return fail("Registration is closed for this event.", 409);
+    const cleanQuery = nameKey(query).slice(0, 80);
+    if (cleanQuery.length < 2) return { ok: true, matches: [] };
+    const matches = this.sql.exec(
+      `SELECT r.voter_id, r.display_name, CASE WHEN a.voter_id IS NULL THEN 0 ELSE 1 END AS registered
+       FROM class_roster r LEFT JOIN attendees a ON a.voter_id = r.voter_id
+       WHERE instr(r.name_key, ?) > 0
+       ORDER BY r.display_name COLLATE NOCASE LIMIT 20`,
+      cleanQuery
+    ).toArray();
+    return { ok: true, matches: matches.map(person => ({ ...person, registered: Boolean(person.registered) })) };
+  }
+
+  async registerAttendee(token, voterId, rawTicketNumber) {
+    if (!await this.staffAllowed(token)) return fail("Staff access could not be verified.", 401);
+    const personId = String(voterId || "").trim();
+    const ticketNumber = String(rawTicketNumber || "").normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 80);
+    const normalizedTicket = ticketKey(ticketNumber);
+    if (!normalizedTicket) return fail("Enter the number given to this attendee.");
+    try {
+      return this.ctx.storage.transactionSync(() => {
+        const event = this.state();
+        if (!event) return fail("This registration event was not found.", 404);
+        if (event.phase !== "open") return fail("Registration is closed for this event.", 409);
+        const person = this.sql.exec("SELECT voter_id,display_name FROM class_roster WHERE voter_id = ?", personId).toArray()[0];
+        if (!person) return fail("Select a name from the class list first.");
+        if (this.sql.exec("SELECT voter_id FROM attendees WHERE voter_id = ?", personId).toArray().length) {
+          return fail(`${person.display_name} is already registered.`, 409);
+        }
+        if (this.sql.exec("SELECT voter_id FROM attendees WHERE ticket_key = ?", normalizedTicket).toArray().length) {
+          return fail("That number has already been used. Check the attendee's number and try again.", 409);
+        }
+        const registeredAt = Date.now();
+        this.sql.exec(
+          "INSERT INTO attendees (voter_id,ticket_number,ticket_key,registered_at) VALUES (?,?,?,?)",
+          personId, ticketNumber, normalizedTicket, registeredAt
+        );
+        return { ok: true, attendee: { voter_id: personId, display_name: person.display_name, ticket_number: ticketNumber, registered_at: registeredAt } };
+      });
+    } catch {
+      return fail("This person or number was just registered. Refresh the name search and check the entry.", 409);
+    }
+  }
+
+  async closeRegistration(token) {
+    if (!await this.hostAllowed(token)) return fail("Organizer access could not be verified.", 401);
+    const event = this.state();
+    if (!event) return fail("This registration event was not found.", 404);
+    this.sql.exec("UPDATE registration_event SET phase = 'closed' WHERE id = 1");
+    return { ok: true, phase: "closed" };
+  }
+
+  async drawWinners(token, rawPrizeName, rawWinnerCount) {
+    if (!await this.hostAllowed(token)) return fail("Organizer access could not be verified.", 401);
+    const prizeName = cleanName(rawPrizeName).slice(0, 100);
+    const winnerCount = Math.floor(Number(rawWinnerCount));
+    if (!prizeName) return fail("Enter a prize name.");
+    if (!Number.isInteger(winnerCount) || winnerCount < 1 || winnerCount > 20) return fail("Choose between 1 and 20 winners.");
+    return this.ctx.storage.transactionSync(() => {
+      const event = this.state();
+      if (!event) return fail("This registration event was not found.", 404);
+      if (event.phase !== "closed") return fail("Close registration before drawing winners.", 409);
+      const eligible = this.sql.exec(
+        `SELECT r.voter_id, r.display_name, a.ticket_number
+         FROM attendees a JOIN class_roster r ON r.voter_id = a.voter_id
+         WHERE NOT EXISTS (SELECT 1 FROM raffle_winners w WHERE w.voter_id = a.voter_id)`
+      ).toArray();
+      if (eligible.length < winnerCount) return fail(`Only ${eligible.length} eligible attendee${eligible.length === 1 ? "" : "s"} remain for this draw.`, 409);
+      const pool = [...eligible];
+      const winners = [];
+      while (winners.length < winnerCount) winners.push(pool.splice(secureRandomIndex(pool.length), 1)[0]);
+      const createdAt = Date.now();
+      this.sql.exec("INSERT INTO raffle_draws (prize_name,created_at,winner_count) VALUES (?,?,?)", prizeName, createdAt, winnerCount);
+      const drawId = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
+      for (let index = 0; index < winners.length; index++) {
+        const winner = winners[index];
+        this.sql.exec(
+          "INSERT INTO raffle_winners (draw_id,voter_id,display_name,ticket_number,position) VALUES (?,?,?,?,?)",
+          drawId, winner.voter_id, winner.display_name, winner.ticket_number, index + 1
+        );
+      }
+      return { ok: true, draw: { id: drawId, prize_name: prizeName, created_at: createdAt, winners } };
+    });
+  }
+
+  drawList() {
+    const draws = this.sql.exec("SELECT id,prize_name,created_at,winner_count FROM raffle_draws ORDER BY id DESC").toArray();
+    return draws.map(draw => ({
+      ...draw,
+      winners: this.sql.exec(
+        "SELECT voter_id,display_name,ticket_number,position FROM raffle_winners WHERE draw_id = ? ORDER BY position",
+        draw.id
+      ).toArray()
+    }));
+  }
 }

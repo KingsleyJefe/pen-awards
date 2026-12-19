@@ -6,11 +6,13 @@
   "workers_dev": true,
   "durable_objects": {
     "bindings": [
-      { "name": "LIVE_ROOMS", "class_name": "LiveRoom" }
+      { "name": "LIVE_ROOMS", "class_name": "LiveRoom" },
+      { "name": "REGISTRATION_EVENTS", "class_name": "RegistrationEvent" }
     ]
   },
   "exports": {
-    "LiveRoom": { "type": "durable-object", "storage": "sqlite" }
+    "LiveRoom": { "type": "durable-object", "storage": "sqlite" },
+    "RegistrationEvent": { "type": "durable-object", "storage": "sqlite" }
   },
   "vars": {
     "LIVE_SITE_ORIGIN": "https://pen-awards.vercel.app"

@@ -1,11 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const cfg=window.AWARDS_SUPABASE||{},db=cfg.url&&cfg.anonKey?createClient(cfg.url,cfg.anonKey):null;
 const $=(s,r=document)=>r.querySelector(s), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let session=null,election=null,stats=null,setId=null,xlsx=null,mammothLoad=null,draftDirty=false;let makeupCategories=[],makeupSelectedVoter=null,makeupLookupTimer=0,makeupLookupSequence=0;
+let session=null,election=null,stats=null,setId=null,xlsx=null,mammothLoad=null,draftDirty=false;let makeupCategories=[],makeupSelectedVoter=null,makeupLookupTimer=0,makeupLookupSequence=0;let registrationSession=null,registrationSessions=[],registrationSnapshot=null,registrationTimer=0;const registrationStorageKey="penultimate-registration-host-v1",registrationSessionsKey="penultimate-registration-host-sessions-v1";const registrationApi=String(window.LIVE_EVENT_API_BASE||"").replace(/\/$/,"");
 const recoveryStorageKey="penultimate-admin-ballot-recovery-v1";
 let recoveryRecord=null,recoveryTimer=0;
 try{const stored=JSON.parse(localStorage.getItem(recoveryStorageKey)||"null");if(stored?.version===1&&Array.isArray(stored.rows)&&typeof stored.savedAt==="string")recoveryRecord=stored;}catch{}
-const titles={overview:"Overview",awards:"Awards & nominees",voters:"Voter codes",voting:"Voting controls",results:"Results & activity"};
+const titles={overview:"Overview",awards:"Awards & nominees",voters:"Voter codes",registration:"Attendees & raffle",voting:"Voting controls",results:"Results & activity"};
 function msg(s,t,cl=""){const e=$(s);e.textContent=t||"";e.className="message "+cl;}
 if(!db){$("#configNotice").hidden=false;$("#loginButton").disabled=true;}
 $("#loginForm").addEventListener("submit",async e=>{e.preventDefault();if(!db)return;$("#loginButton").disabled=true;
@@ -13,9 +13,9 @@ $("#loginForm").addEventListener("submit",async e=>{e.preventDefault();if(!db)re
  if(error){msg("#loginMessage","Sign-in failed. Check the administrator email and password.");return;}await enter(data.session);});
 async function enter(s){if(!s||!db)return;const {data:a,error}=await db.from("admin_users").select("user_id").eq("user_id",s.user.id).maybeSingle();
  if(error||!a){await db.auth.signOut();$("#app").hidden=true;$("#login").hidden=false;msg("#loginMessage","This account does not have administrator access.");return;}
- session=s;$("#login").hidden=true;$("#app").hidden=false;$("#signedInAs").textContent=s.user.email||"Admin";$("#topUser").textContent=s.user.email||"";await refresh();}
+ session=s;$("#login").hidden=true;$("#app").hidden=false;$("#signedInAs").textContent=s.user.email||"Admin";$("#topUser").textContent=s.user.email||"";await refresh();await resumeRegistrationEvent();}
 if(db){const {data}=await db.auth.getSession();if(data.session)await enter(data.session);}
-$("#signOut").addEventListener("click",async()=>{await db.auth.signOut();$("#app").hidden=true;$("#login").hidden=false;$("#password").value="";session=null;});
+$("#signOut").addEventListener("click",async()=>{await db.auth.signOut();clearInterval(registrationTimer);$("#app").hidden=true;$("#login").hidden=false;$("#password").value="";session=null;registrationSession=null;});
 function view(n){document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="view-"+n);document.querySelectorAll(".nav [data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===n));$("#sectionTitle").textContent=titles[n]||"Overview";}
 document.querySelectorAll(".nav [data-view]").forEach(x=>x.addEventListener("click",()=>view(x.dataset.view)));
 document.querySelectorAll("[data-jump]").forEach(x=>x.addEventListener("click",()=>view(x.dataset.jump)));
@@ -277,4 +277,49 @@ $("#makeCodes").addEventListener("click",async()=>{
  const csv="name,one_time_code\n"+data.codes.map(x=>'"'+x.name.replace(/"/g,'""')+'","'+x.code+'"').join("\n"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="penultimate-awards-private-codes.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  $("#rosterFile").value="";$("#rosterFile").dataset.rows="";msg("#voterMessage",data.created+" codes generated. The plaintext file cannot be downloaded again.","success");await refresh();
 });
+
+async function registrationRequest(path,{method="GET",token="",body}={}){
+ if(!registrationApi)throw Error("Set the Cloudflare Worker URL in live-event/config.js first.");
+ const response=await fetch(`${registrationApi}${path}`,{method,headers:{...(body?{"Content-Type":"application/json"}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const result=await response.json().catch(()=>({}));if(!response.ok||!result.ok)throw Error(result.message||"The registration service could not complete that request.");return result;
+}
+function registrationStaffUrl(){const url=new URL("./live-event/registration-staff.html",location.href);url.searchParams.set("pin",registrationSession.pin);url.hash=new URLSearchParams({token:registrationSession.staffToken||""}).toString();return url.href;}
+function raffleDisplayUrl(){const url=new URL("./live-event/raffle-display.html",location.href);url.searchParams.set("pin",registrationSession.pin);return url.href;}
+function showRegistrationSession(){
+ if(!registrationSession)return;$("#registrationEventPanel").hidden=false;$("#registrationEventTitle").textContent=registrationSession.title;$("#registrationPin").textContent=registrationSession.pin;$("#registrationEventSelect").innerHTML=registrationSessions.map(item=>`<option value="${esc(item.pin)}">${esc(item.title)} · ${esc(item.pin)}</option>`).join("");$("#registrationEventSelect").value=registrationSession.pin;
+ const staffUrl=registrationStaffUrl(),displayUrl=raffleDisplayUrl();$("#registrationStaffLink").href=staffUrl;$("#registrationStaffLink").textContent=staffUrl;$("#raffleDisplayLink").href=displayUrl;$("#raffleDisplayLink").textContent=displayUrl;
+ if(window.QRCode?.toCanvas)window.QRCode.toCanvas($("#registrationStaffQr"),staffUrl,{width:180,margin:1,color:{dark:"#10100e",light:"#ffffff"}}).catch(()=>{});
+}
+async function refreshRegistrationSnapshot(){
+ if(!registrationSession)return false;
+ try{const snapshot=await registrationRequest(`/api/registration-events/${registrationSession.pin}/host-snapshot`,{token:registrationSession.hostToken});registrationSnapshot=snapshot;renderRegistrationSnapshot(snapshot);return true;}
+ catch(error){msg("#registrationSetupMessage",error.message,"error");clearInterval(registrationTimer);registrationTimer=0;return false;}
+}
+function renderRegistrationSnapshot(snapshot){
+ $("#registrationRosterCount").textContent=Number(snapshot.rosterCount||0).toLocaleString();$("#registrationCount").textContent=Number(snapshot.registeredCount||0).toLocaleString();
+ const draws=snapshot.draws||[],winners=draws.flatMap(draw=>draw.winners||[]);$("#raffleEligibleCount").textContent=Math.max(0,Number(snapshot.registeredCount||0)-new Set(winners.map(w=>w.voter_id)).size).toLocaleString();
+ $("#registrationPhase").textContent=snapshot.phase==="closed"?"Registration closed":"Registration open";$("#closeRegistration").disabled=snapshot.phase==="closed";$("#registrationCloseHint").textContent=snapshot.phase==="closed"?"Check-in is closed.":"Close check-in before the first draw.";
+ $("#drawRaffleWinners").disabled=snapshot.phase!=="closed"||Number(snapshot.registeredCount||0)<=new Set(winners.map(w=>w.voter_id)).size;
+ $("#registrationAttendees").innerHTML=(snapshot.attendees||[]).map(person=>`<tr><td>${esc(person.display_name)}</td><td>${esc(person.ticket_number)}</td><td>${esc(date(person.registered_at))}</td></tr>`).join("")||'<tr><td colspan="3" class="hint">No attendees registered yet.</td></tr>';
+ $("#raffleDrawHistory").innerHTML=draws.map(draw=>`<div class="audit-row"><time>${esc(date(draw.created_at))}</time><span><strong>${esc(draw.prize_name)}</strong><br>${(draw.winners||[]).map(w=>`${esc(w.display_name)} · #${esc(w.ticket_number)}`).join("<br>")}</span><span>${Number(draw.winner_count||0)} winner${Number(draw.winner_count||0)===1?"":"s"}</span></div>`).join("")||'<div class="empty">No raffle draws yet.</div>';
+}
+async function resumeRegistrationEvent(){
+ let stored=null;try{stored=JSON.parse(localStorage.getItem(registrationStorageKey)||"null");registrationSessions=JSON.parse(localStorage.getItem(registrationSessionsKey)||"[]");}catch{registrationSessions=[];}
+ if(!Array.isArray(registrationSessions))registrationSessions=[];if(!stored?.pin||!stored?.hostToken)stored=registrationSessions.at(-1);if(!stored?.pin||!stored?.hostToken)return;
+ if(!registrationSessions.some(item=>item.pin===stored.pin))registrationSessions.push(stored);registrationSession=stored;localStorage.setItem(registrationSessionsKey,JSON.stringify(registrationSessions.slice(-50)));localStorage.setItem(registrationStorageKey,JSON.stringify(stored));showRegistrationSession();const valid=await refreshRegistrationSnapshot();clearInterval(registrationTimer);if(valid)registrationTimer=setInterval(refreshRegistrationSnapshot,5000);
+}
+$("#createRegistrationEvent").addEventListener("click",async()=>{
+ const button=$("#createRegistrationEvent"),hostPassword=$("#registrationHostPassword").value,title=$("#registrationTitle").value.trim()||"Penultimate Awards Raffle";if(!hostPassword){msg("#registrationSetupMessage","Enter the Cloudflare host password.","error");return;}if(!session){msg("#registrationSetupMessage","Sign in to the admin dashboard first.","error");return;}
+ button.disabled=true;msg("#registrationSetupMessage","Syncing the current class list…");
+ try{const {data:roster,error}=await db.rpc("get_registration_roster");if(error)throw Error(error.message||"Could not read the class list. Apply the registration roster migration first.");if(!Array.isArray(roster)||!roster.length)throw Error("No eligible class members were found. Generate the voter list first.");
+ const result=await registrationRequest("/api/registration-events",{method:"POST",body:{hostPassword,title,roster}});registrationSession={pin:result.pin,title:result.title,hostToken:result.hostToken,staffToken:result.staffToken};registrationSessions=[...registrationSessions.filter(item=>item.pin!==registrationSession.pin),registrationSession].slice(-50);localStorage.setItem(registrationSessionsKey,JSON.stringify(registrationSessions));localStorage.setItem(registrationStorageKey,JSON.stringify(registrationSession));$("#registrationHostPassword").value="";showRegistrationSession();const valid=await refreshRegistrationSnapshot();clearInterval(registrationTimer);if(valid)registrationTimer=setInterval(refreshRegistrationSnapshot,5000);msg("#registrationSetupMessage",`Registration event created with ${Number(result.rosterCount).toLocaleString()} class members synced to Cloudflare.`,"success");
+ }catch(error){msg("#registrationSetupMessage",error.message||"Could not create the registration event.","error");}finally{button.disabled=false;}
+});
+$("#registrationEventSelect").addEventListener("change",async()=>{const next=registrationSessions.find(item=>item.pin===$("#registrationEventSelect").value);if(!next)return;clearInterval(registrationTimer);registrationSession=next;registrationSnapshot=null;localStorage.setItem(registrationStorageKey,JSON.stringify(next));showRegistrationSession();const valid=await refreshRegistrationSnapshot();if(valid)registrationTimer=setInterval(refreshRegistrationSnapshot,5000);});
+$("#refreshRegistration").addEventListener("click",refreshRegistrationSnapshot);
+$("#copyRegistrationStaffLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(registrationStaffUrl());msg("#registrationSetupMessage","Private staff link copied.","success");}catch{msg("#registrationSetupMessage","Could not copy the staff link on this device.","error");}});
+$("#copyRaffleDisplayLink").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(raffleDisplayUrl());msg("#registrationSetupMessage","Raffle display link copied.","success");}catch{msg("#registrationSetupMessage","Could not copy the display link on this device.","error");}});
+$("#closeRegistration").addEventListener("click",async()=>{if(!registrationSession||!confirm("Close attendee registration now? Staff will no longer be able to add people, and this event cannot be reopened."))return;try{await registrationRequest(`/api/registration-events/${registrationSession.pin}/close`,{method:"POST",token:registrationSession.hostToken,body:{}});await refreshRegistrationSnapshot();msg("#raffleMessage","Registration is closed. You can now draw winners.","success");}catch(error){msg("#raffleMessage",error.message,"error");}});
+$("#drawRaffleWinners").addEventListener("click",async()=>{if(!registrationSession)return;const prizeName=$("#rafflePrizeName").value.trim(),winnerCount=Number($("#raffleWinnerCount").value);if(!prizeName){msg("#raffleMessage","Enter a prize name.","error");return;}if(!confirm(`Draw ${winnerCount} winner${winnerCount===1?"":"s"} for “${prizeName}”? Previous winners are excluded.`))return;const button=$("#drawRaffleWinners");button.disabled=true;msg("#raffleMessage","Selecting winner(s)…");try{const result=await registrationRequest(`/api/registration-events/${registrationSession.pin}/draw`,{method:"POST",token:registrationSession.hostToken,body:{prizeName,winnerCount}});await refreshRegistrationSnapshot();msg("#raffleMessage",`${result.draw.winners.length} winner${result.draw.winners.length===1?"":"s"} drawn. Open the raffle display to reveal them.`,"success");$("#rafflePrizeName").value="";}catch(error){msg("#raffleMessage",error.message,"error");}finally{button.disabled=!registrationSnapshot||registrationSnapshot.phase!=="closed";}});
+$("#exportAttendees").addEventListener("click",()=>{if(!registrationSnapshot)return;const rows=[["Name","Number","Registered at"],...(registrationSnapshot.attendees||[]).map(person=>[person.display_name,person.ticket_number,date(person.registered_at)])];downloadCsv(`penultimate-attendees-${registrationSession.pin}.csv`,rows);});
 view("overview");
