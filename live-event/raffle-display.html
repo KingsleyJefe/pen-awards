@@ -12,7 +12,8 @@
       <p class="eyebrow" id="raffleDisplayEyebrow">Live event</p>
       <h1 id="raffleDisplayTitle">Connecting…</h1>
       <div id="raffleEmpty" class="raffle-empty"><span class="raffle-spark" aria-hidden="true">✦</span><h2>Winners will appear here</h2><p>Stay tuned for the draw.</p></div>
-      <article id="raffleLatest" class="raffle-latest" hidden>
+      <article id="raffleLatest" class="raffle-latest" aria-busy="false" hidden>
+        <div class="raffle-draw-stage" aria-hidden="true"><span class="raffle-draw-emblem"><span class="raffle-draw-star">✦</span></span><div class="raffle-draw-copy"><span class="eyebrow">The draw is underway</span><strong id="raffleDrawHeadline">Drawing the winner</strong><span class="raffle-draw-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
         <p class="eyebrow">Winner · <span id="raffleLatestPrize"></span></p>
         <div id="raffleLatestWinners" class="raffle-winner-grid"></div>
         <p id="raffleLatestTime" class="raffle-time"></p>
