@@ -217,7 +217,7 @@ export class LiveRoom extends DurableObject {
     const now = Date.now();
     const categoryJson = JSON.stringify(config.categories);
     this.sql.exec(
-      "INSERT INTO room (id,pin,title,phase,categories_json,voting_seconds,update_seconds,created_at) VALUES (1,?,?, 'nominations',?,?,?,?)",
+      "INSERT INTO room (id,pin,title,phase,categories_json,voting_seconds,update_seconds,created_at) VALUES (1,?,?, 'lobby',?,?,?,?)",
       config.pin,
       config.title,
       categoryJson,
@@ -250,7 +250,7 @@ export class LiveRoom extends DurableObject {
     if (nickname.length < 2 || nickname.length > 32) return fail("Enter a nickname between 2 and 32 characters.");
     const room = this.state();
     if (!room || room.phase === "finished") return fail("This live room is closed.", 404);
-    if (room.phase !== "nominations" && room.phase !== "ready" && room.phase !== "voting" && room.phase !== "results") {
+    if (room.phase !== "lobby" && room.phase !== "nominations" && room.phase !== "ready" && room.phase !== "voting" && room.phase !== "results") {
       return fail("Joining is closed for this event.", 409);
     }
     if (existingToken) {
@@ -341,6 +341,13 @@ export class LiveRoom extends DurableObject {
     this.closeIfExpired(room);
     room = this.state();
     const now = Date.now();
+
+    if (action === "start-nominations") {
+      if (room.phase !== "lobby") return fail("Nominations can only start from the event lobby.", 409);
+      this.sql.exec("UPDATE room SET phase = 'nominations' WHERE id = 1");
+      this.broadcastAll();
+      return { ok: true };
+    }
 
     if (action === "approve" || action === "reject") {
       if (room.phase !== "nominations") return fail("The nomination queue is closed.", 409);

@@ -19,7 +19,7 @@ async function request(path) {
   return result;
 }
 function setPhase(phase) {
-  const labels = { nominations: "Nominations", ready: "Ready to vote", voting: "Voting live", results: "Results", finished: "Event complete" };
+  const labels = { lobby: "Joining lobby", nominations: "Nominations", ready: "Ready to vote", voting: "Voting live", results: "Results", finished: "Event complete" };
   const badge = $("#phaseBadge");
   badge.dataset.phase = phase || "nominations";
   badge.textContent = labels[phase] || "Live";
@@ -68,13 +68,21 @@ function render(data) {
   renderJoinInfo(data.pin);
   $("#roomPanel").hidden = false;
   $("#eventEyebrow").textContent = data.title;
-  $("#eventTitle").textContent = data.phase === "finished" ? "The winners are decided." : "Welcome to the live awards.";
-  $("#eventSubtitle").textContent = data.phase === "finished" ? "Final results from every category." : "Join on your phone with the room PIN and a nickname.";
+  const phaseCopy = {
+    lobby: ["The room is ready.", "Scan the code or open the link to join before nominations begin."],
+    nominations: ["Nominations are open.", "Explore the nominees across every category."],
+    ready: ["Nominations are in.", "The host is preparing the event-wide vote."],
+    voting: ["Voting is underway.", "Follow the live results as the room casts its votes."],
+    results: ["Voting is closed.", "See the event results across every category."],
+    finished: ["The winners are decided.", "Final results from every category."]
+  };
+  const [title, subtitle] = phaseCopy[data.phase] || phaseCopy.lobby;
+  $("#eventTitle").textContent = title;
+  $("#eventSubtitle").textContent = subtitle;
   $("#roomPin").textContent = data.pin;
   $("#participantCount").textContent = Number(data.participantCount || 0).toLocaleString();
-  const phaseLabels = { nominations: "Nominations", ready: "Ready to vote", voting: "Voting", results: "Results", finished: "Winners" };
-  $("#roundLabel").textContent = phaseLabels[data.phase] || "Event";
   setPhase(data.phase);
+  $("#lobbyView").hidden = data.phase !== "lobby";
   $("#nominationsView").hidden = data.phase !== "nominations";
   $("#waitingView").hidden = data.phase !== "ready";
   $("#votingView").hidden = data.phase !== "voting";

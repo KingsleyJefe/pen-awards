@@ -8,9 +8,9 @@ The published awards ballot remains on its existing Supabase backend. The curren
 
 1. On the production site, open `https://your-site.vercel.app/live-event/host.html` and enter the Cloudflare host password.
 2. The host sets the event title, categories, one event-wide voting duration, and how often the display publishes interim results.
-3. The room opens in nomination mode. Participants enter its PIN and a nickname at `/live-event/`.
-4. Each participant may suggest one nominee per category. Duplicate suggestions are grouped; the host approves or rejects every pending item before closing nominations.
-5. The host opens one timed voting window for the whole event. On their phones, participants can choose one nominee in any number of categories, then submit those selections; they may skip categories or submit more selections before the timer ends. Each participant can vote once per category. The projection updates aggregate tallies for every category at the configured interval; the event window closes automatically when its timer ends, or the host can close it early.
+3. The room opens in a joining lobby. Participants scan the QR or open the participant link, then enter its PIN and a nickname at `/live-event/`. The main display shows the joining code, QR, link, and participant count.
+4. When the room is ready, the host starts nominations. The main display switches to the nomination list and hides the joining QR and link. Each participant may suggest one nominee per category. Duplicate suggestions are grouped; the host approves or rejects every pending item before closing nominations.
+5. The host opens one timed voting window for the whole event. The main display switches to the live results and keeps the join information hidden. On their phones, participants can choose one nominee in any number of categories, then submit those selections; they may skip categories or submit more selections before the timer ends. Each participant can vote once per category. The projection updates aggregate tallies for every category at the configured interval; the event window closes automatically when its timer ends, or the host can close it early.
 6. After voting closes, the host ends the room to show final results and download full-tally or winners-only CSV files.
 
 ## Show the live event
@@ -19,7 +19,7 @@ The published awards ballot remains on its existing Supabase backend. The curren
 2. On the laptop connected to the projector or event display, open `https://your-site.vercel.app/live-event/host.html`.
 3. Enter the host password and create the event.
 4. In the room panel, select **Open main display**. The link already includes the room PIN; open it in the browser connected to the large screen and press **F11** for fullscreen.
-5. Participants can scan the QR code or open the participant link. The QR is generated from a local script and does not rely on a third-party CDN.
+5. Participants scan the QR or use the participant link while the joining lobby is open. Click **Start nominations** on the host page when the room is ready; the main display then hides the joining QR and link and focuses on nominations. The QR is generated locally, without a third-party CDN.
 
 Nomination and vote writes are validated in the Durable Object. The public projection shows approved nominations and aggregate tallies. It never displays participant names or individual vote records.
 

@@ -9,7 +9,7 @@
 <body>
   <main class="shell">
     <div class="brand">Penultimate Awards · Live Host</div>
-    <header class="hero"><div class="eyebrow">Host control room</div><h1>Bring the room into the vote.</h1><p>Create a separate live event, review incoming nominations, and open one timed vote across every category. The live event uses its own Cloudflare session data and does not change the published ballot.</p></header>
+    <header class="hero"><div class="eyebrow">Host control room</div><h1>Bring the room into the vote.</h1><p>Create a separate live event. Open the join lobby, start nominations when participants are ready, review suggestions, then run one timed vote across every category. Live event data stays separate from the published ballot.</p></header>
     <p id="connection" class="connection" data-online="false">Connecting to live service…</p>
     <section class="panel" id="setupPanel">
       <div class="section-head"><h2>Start a live event</h2><span class="status" data-phase="nominations">New room</span></div>
@@ -32,6 +32,11 @@
           <div class="stats"><div class="stat"><span>Joined</span><strong id="participantCount">0</strong></div><div class="stat"><span>Vote window</span><strong id="durationLabel">60s</strong></div><div class="stat"><span>Results cadence</span><strong id="intervalLabel">10s</strong></div></div>
           <div class="code-links"><a id="joinLink" target="_blank" rel="noreferrer">Open participant page</a><a id="displayLink" target="_blank" rel="noreferrer">Open main display</a><button type="button" class="btn secondary fit" id="copyPin">Copy room PIN</button></div>
         </div>
+      </div>
+      <div class="panel" id="lobbyControls" hidden>
+        <div class="section-head"><h3>Joining lobby</h3><span class="hint">Participants can scan the display and join before nominations begin.</span></div>
+        <p class="message" id="lobbyStatus" role="status"></p>
+        <button class="btn" id="startNominations" type="button">Start nominations</button>
       </div>
       <div class="panel" id="queuePanel">
         <div class="section-head"><h3>Nomination approval queue</h3><span class="hint" id="queueCount">0 waiting</span></div>

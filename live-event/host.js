@@ -58,7 +58,7 @@ function showHost() {
 }
 
 function setPhase(phase) {
-  const labels = { nominations: "Nominations open", ready: "Ready to vote", voting: "Voting live", results: "Event results", finished: "Event ended" };
+  const labels = { lobby: "Joining lobby", nominations: "Nominations open", ready: "Ready to vote", voting: "Voting live", results: "Event results", finished: "Event ended" };
   const badge = $("#phaseBadge");
   badge.dataset.phase = phase || "nominations";
   badge.textContent = labels[phase] || "Waiting";
@@ -78,8 +78,10 @@ function renderControls(snapshot) {
   const phase = snapshot.phase;
   const approvedCategories = snapshot.categories.filter(category => (snapshot.nomineesByCategory[category.id] || []).length > 0);
   const queueNeedsReview = (snapshot.pending || []).length > 0;
+  $("#lobbyControls").hidden = phase !== "lobby";
   $("#queuePanel").hidden = phase !== "nominations";
-  $("#voteControls").hidden = phase === "nominations" || phase === "finished";
+  $("#voteControls").hidden = phase === "lobby" || phase === "nominations" || phase === "finished";
+  $("#startNominations").hidden = phase !== "lobby";
   $("#closeNominations").hidden = phase !== "nominations";
   $("#closeNominations").disabled = queueNeedsReview;
   $("#startVote").hidden = phase !== "ready";
@@ -90,7 +92,11 @@ function renderControls(snapshot) {
   $("#newEvent").hidden = phase !== "finished";
   $("#startVote").disabled = approvedCategories.length === 0 || phase !== "ready";
 
-  if (phase === "voting") {
+  if (phase === "lobby") {
+    const joined = Number(snapshot.participantCount || 0);
+    setMessage("#lobbyStatus", String(joined) + (joined === 1 ? " participant has" : " participants have") + " joined. Start nominations when the room is ready.");
+    setMessage("#nominationStatus", "");
+  } else if (phase === "voting") {
     setMessage("#nominationStatus", "");
     setMessage("#hostMessage", `Voting is open across ${approvedCategories.length} ${approvedCategories.length === 1 ? "category" : "categories"}. Results publish every ${snapshot.updateSeconds} seconds.`, "success");
   } else if (phase === "results") {
@@ -223,6 +229,7 @@ $("#createForm").addEventListener("submit", async event => {
   }
 });
 
+$("#startNominations").addEventListener("click", () => hostAction("start-nominations"));
 $("#closeNominations").addEventListener("click", () => hostAction("close-nominations"));
 $("#startVote").addEventListener("click", () => hostAction("start-voting"));
 $("#closeVote").addEventListener("click", () => hostAction("close-voting"));

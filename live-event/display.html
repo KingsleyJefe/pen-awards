@@ -5,20 +5,28 @@
   <meta name="theme-color" content="#10100e"><title>Live Awards Display · Penultimate Awards</title>
   <link rel="stylesheet" href="./live.css"><script src="./qrcode.min.js"></script><script src="./config.js"></script><script type="module" src="./display.js"></script>
 </head>
-<body>
+<body class="display-page">
   <main class="shell">
     <div class="brand">Penultimate Awards · Live</div>
     <header class="hero"><div class="eyebrow" id="eventEyebrow">A live event</div><h1 id="eventTitle">Waiting for the host.</h1><p id="eventSubtitle">The live nomination and voting display will appear here when you open it with a room PIN.</p></header>
     <p id="connection" class="connection" data-online="false">Connecting…</p>
-    <section class="panel" id="roomPanel" hidden>
-      <div class="section-head"><div><div class="eyebrow">Join on your phone</div><div class="pin" id="roomPin">000000</div></div><span class="status" id="phaseBadge" data-phase="nominations">Nominations</span></div>
-      <div class="stats"><div class="stat"><span>In the room</span><strong id="participantCount">0</strong></div><div class="stat"><span>Phase</span><strong id="roundLabel">Nominations</strong></div><div class="stat"><span>Time left</span><strong class="countdown" id="displayCountdown">--</strong></div></div>
-      <section class="panel display-join" aria-labelledby="joinHeading"><canvas id="displayJoinQr" class="qr display-join-qr" aria-label="QR code to join this live event"></canvas><div><div class="eyebrow">Join on your phone</div><h2 id="joinHeading">Scan to join</h2><p class="hint">Scan the QR code or open this link:</p><a id="displayJoinLink" class="display-join-link" target="_blank" rel="noreferrer">Participant link</a><p id="displayQrMessage" class="message" role="status"></p></div></section>
-      <div id="nominationsView" class="panel" style="margin-top:18px" hidden><div class="section-head"><h2>Nominations approved</h2><span class="hint">Suggestions are checked by the host before appearing.</span></div><div class="category-list" id="approvedCategories"></div></div>
-      <div id="waitingView" class="panel" style="margin-top:18px" hidden><h2 class="winner">The nominations are in.</h2><p class="hint">The host is getting the categories ready for voting.</p><div class="category-list" id="readyCategories"></div></div>
-      <div id="votingView" class="panel" style="margin-top:18px" hidden><div class="section-head"><div><div class="eyebrow">Live voting across all categories</div><h2 class="winner">The room is voting</h2></div><span class="hint" id="resultsCadence"></span></div><div class="stack" id="liveResults"></div><p class="hint" id="updatedAt"></p></div>
-      <div id="resultsView" class="panel" style="margin-top:18px" hidden><div class="section-head"><h2 class="winner">Event voting is closed</h2><span class="status" data-phase="finished">Results</span></div><div class="stack" id="finalCategoryResults"></div></div>
-      <div id="finishedView" class="panel" style="margin-top:18px" hidden><div class="section-head"><h2 class="winner">And the winners are…</h2><span class="status" data-phase="finished">Event complete</span></div><div class="category-list" id="winnerCards"></div></div>
+    <section class="panel display-room" id="roomPanel" hidden>
+      <div class="section-head"><div class="eyebrow">Event stage</div><span class="status" id="phaseBadge" data-phase="lobby">Joining lobby</span></div>
+      <div id="lobbyView" class="display-lobby" hidden>
+        <section class="panel display-join" aria-labelledby="joinHeading">
+          <canvas id="displayJoinQr" class="qr display-join-qr" aria-label="QR code to join this live event"></canvas>
+          <div><div class="eyebrow">Join on your phone</div><h2 id="joinHeading">Scan to join</h2><p class="hint">Scan the QR code or open this link:</p><a id="displayJoinLink" class="display-join-link" target="_blank" rel="noreferrer">Participant link</a><p id="displayQrMessage" class="message" role="status"></p></div>
+        </section>
+        <div class="display-lobby-counts">
+          <div class="display-lobby-number"><div class="eyebrow">Joining code</div><div class="pin" id="roomPin">000000</div></div>
+          <div class="display-lobby-number"><div class="eyebrow">Participants joining</div><div class="pin display-participant-count" id="participantCount">0</div></div>
+        </div>
+      </div>
+      <div id="nominationsView" class="panel display-phase-panel" hidden><div class="eyebrow">Nomination stage</div><h2 class="display-phase-title">Meet the nominees</h2><p class="hint">Explore the nominations across every category.</p><div class="category-list" id="approvedCategories"></div></div>
+      <div id="waitingView" class="panel display-phase-panel" hidden><div class="eyebrow">Next stage</div><h2 class="display-phase-title">Nominations are in.</h2><p class="hint">The host is getting every category ready for voting.</p><div class="category-list" id="readyCategories"></div></div>
+      <div id="votingView" class="panel display-phase-panel" hidden><div class="display-voting-head"><div><div class="eyebrow">Live voting across all categories</div><h2 class="display-phase-title">The room is voting</h2></div><div class="display-countdown"><span class="eyebrow">Time left</span><strong class="countdown" id="displayCountdown">—</strong></div></div><div class="stack" id="liveResults"></div><p class="hint" id="resultsCadence"></p><p class="hint" id="updatedAt"></p></div>
+      <div id="resultsView" class="panel display-phase-panel" hidden><div class="section-head"><h2 class="winner">Event voting is closed</h2><span class="status" data-phase="finished">Results</span></div><div class="stack" id="finalCategoryResults"></div></div>
+      <div id="finishedView" class="panel display-phase-panel" hidden><div class="section-head"><h2 class="winner">And the winners are…</h2><span class="status" data-phase="finished">Event complete</span></div><div class="category-list" id="winnerCards"></div></div>
     </section>
   </main>
 </body>
