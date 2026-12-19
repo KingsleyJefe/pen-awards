@@ -107,7 +107,7 @@ export default {
         else if (action === "search" && request.method === "GET") result = await event.searchRoster(bearer(request), url.searchParams.get("q") || "");
         else if (action === "register" && request.method === "POST") {
           const body = await jsonBody(request);
-          result = await event.registerAttendee(bearer(request), body?.voterId, body?.ticketNumber);
+          result = await event.registerAttendee(bearer(request), body?.voterId, body?.ticketNumber, body?.displayName);
         } else if (action === "close" && request.method === "POST") result = await event.closeRegistration(bearer(request));
         else if (action === "draw" && request.method === "POST") {
           const body = await jsonBody(request);
@@ -770,7 +770,8 @@ export class RegistrationEvent extends DurableObject {
     const cleanQuery = nameKey(query).slice(0, 80);
     if (cleanQuery.length < 2) return { ok: true, matches: [] };
     const matches = this.sql.exec(
-      `SELECT r.voter_id, r.display_name, CASE WHEN a.voter_id IS NULL THEN 0 ELSE 1 END AS registered
+      `SELECT r.voter_id, r.display_name, CASE WHEN substr(r.voter_id,1,6) = 'guest:' THEN 1 ELSE 0 END AS added_manually,
+              CASE WHEN a.voter_id IS NULL THEN 0 ELSE 1 END AS registered
        FROM class_roster r LEFT JOIN attendees a ON a.voter_id = r.voter_id
        WHERE instr(r.name_key, ?) > 0
        ORDER BY r.display_name COLLATE NOCASE LIMIT 20`,
@@ -779,25 +780,41 @@ export class RegistrationEvent extends DurableObject {
     return { ok: true, matches: matches.map(person => ({ ...person, registered: Boolean(person.registered) })) };
   }
 
-  async registerAttendee(token, voterId, rawTicketNumber) {
+  async registerAttendee(token, voterId, rawTicketNumber, rawDisplayName) {
     if (!await this.staffAllowed(token)) return fail("Staff access could not be verified.", 401);
-    const personId = String(voterId || "").trim();
+    let personId = String(voterId || "").trim();
+    const displayName = cleanName(rawDisplayName).normalize("NFKC").slice(0, 160);
     const ticketNumber = String(rawTicketNumber || "").normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 80);
     const normalizedTicket = ticketKey(ticketNumber);
     if (!normalizedTicket) return fail("Enter the number given to this attendee.");
+    if (!personId && !displayName) return fail("Enter the attendee's full name.");
     try {
       return this.ctx.storage.transactionSync(() => {
         const event = this.state();
         if (!event) return fail("This registration event was not found.", 404);
         if (event.phase !== "open") return fail("Registration is closed for this event.", 409);
-        const person = this.sql.exec("SELECT voter_id,display_name FROM class_roster WHERE voter_id = ?", personId).toArray()[0];
-        if (!person) return fail("Select a name from the class list first.");
-        if (this.sql.exec("SELECT voter_id FROM attendees WHERE voter_id = ?", personId).toArray().length) {
-          return fail(`${person.display_name} is already registered.`, 409);
-        }
         if (this.sql.exec("SELECT voter_id FROM attendees WHERE ticket_key = ?", normalizedTicket).toArray().length) {
           return fail("That number has already been used. Check the attendee's number and try again.", 409);
         }
+
+        let person;
+        if (personId) {
+          person = this.sql.exec("SELECT voter_id,display_name FROM class_roster WHERE voter_id = ?", personId).toArray()[0];
+          if (!person) return fail("Select a name from the class list first.");
+          if (this.sql.exec("SELECT voter_id FROM attendees WHERE voter_id = ?", personId).toArray().length) {
+            return fail(`${person.display_name} is already registered.`, 409);
+          }
+        } else {
+          const existing = this.sql.exec("SELECT voter_id,display_name FROM class_roster WHERE name_key = ? LIMIT 1", nameKey(displayName)).toArray()[0];
+          if (existing) return fail(`${existing.display_name} is already on this event's name list. Search and select that entry instead.`, 409);
+          personId = `guest:${randomToken(16)}`;
+          this.sql.exec(
+            "INSERT INTO class_roster (voter_id,display_name,name_key) VALUES (?,?,?)",
+            personId, displayName, nameKey(displayName)
+          );
+          person = { voter_id: personId, display_name: displayName };
+        }
+
         const registeredAt = Date.now();
         this.sql.exec(
           "INSERT INTO attendees (voter_id,ticket_number,ticket_key,registered_at) VALUES (?,?,?,?)",
@@ -809,7 +826,6 @@ export class RegistrationEvent extends DurableObject {
       return fail("This person or number was just registered. Refresh the name search and check the entry.", 409);
     }
   }
-
   async closeRegistration(token) {
     if (!await this.hostAllowed(token)) return fail("Organizer access could not be verified.", 401);
     const event = this.state();

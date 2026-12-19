@@ -8,7 +8,7 @@
 <body>
   <main class="shell registration-shell">
     <div class="brand">The Penultimate Awards · Event check-in</div>
-    <header class="hero"><div class="eyebrow">Staff registration</div><h1>Welcome attendees.</h1><p>Find the attendee in the class list, then enter the number they received at the door.</p></header>
+    <header class="hero"><div class="eyebrow">Staff registration</div><h1>Welcome attendees.</h1><p>Search the official class list, or add an attendee who is not listed. Enter the number they received at the door.</p></header>
     <p id="registrationConnection" class="connection" data-online="false">Checking staff access…</p>
     <section class="panel">
       <div class="section-head"><div><h2 id="registrationEventName">Loading event…</h2><p class="hint"><span id="registrationStaffPin"></span> · <span id="registrationStaffCount">Connecting…</span></p></div><span class="status" id="staffPhase">Open</span></div>
@@ -17,6 +17,14 @@
       </form>
       <div class="registration-search-results" id="attendeeSearchResults" role="listbox" aria-label="Matching class members"></div>
       <p class="message" id="attendeeSearchMessage" role="status"></p>
+      <button class="btn secondary" id="showUnlistedForm" type="button">Add attendee not on class list</button>
+      <form id="unlistedRegisterForm" class="stack" hidden>
+        <div class="registration-selected"><span class="eyebrow">Unlisted attendee</span><strong>Add their details</strong></div><p class="hint">Enter the name as it should appear on the raffle display.</p>
+        <div class="field"><label for="unlistedName">Attendee full name</label><input id="unlistedName" type="text" maxlength="160" autocomplete="name" required></div>
+        <div class="field"><label for="unlistedTicketNumber">Number given at the door</label><input id="unlistedTicketNumber" type="text" maxlength="80" autocomplete="off" autocapitalize="characters" required></div>
+        <div class="row"><button class="btn secondary fit" id="cancelUnlistedEntry" type="button">Cancel</button><button class="btn" id="registerUnlistedButton" type="submit">Add and register</button></div>
+      </form>
+      <p class="message" id="unlistedRegisterMessage" role="status"></p>
       <form id="attendeeRegisterForm" class="stack" hidden>
         <div class="registration-selected"><span class="eyebrow">Selected attendee</span><strong id="selectedAttendeeName"></strong></div>
         <div class="field"><label for="attendeeTicketNumber">Number given at the door</label><input id="attendeeTicketNumber" type="text" maxlength="80" autocomplete="off" autocapitalize="characters" required></div>
